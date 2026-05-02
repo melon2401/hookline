@@ -1,192 +1,122 @@
-"""Train and evaluate Hookline's domain classifier with a time-based split.
+"""Train Hookline's link model, always testing on phishing reported after training ended.
 
-Positives: registrable domains from PhishTank verified-online reports.
-Negatives: registrable domains sampled across all ranks of the Tranco top-1M list.
+Two text models (address, path) learn from the older links. A small tree model then learns,
+on newer links the text models never saw, how to combine them with the shape of the address,
+popularity and brand misuse. Thresholds come from one later month. The test is later still.
 
-Leakage controls
-- Time split: phishing domains first reported Jan-Aug 2026 train the model, Sept 2026
-  picks the regularisation strength and thresholds, and domains first reported from
-  Oct 2026 on are the untouched test set. Reports before 2026 are dropped: in a
-  "still online" feed they are mostly long-lived compromised sites, a different
-  population from freshly registered phishing domains.
-- Group split: every registrable domain lives in exactly one split.
-- Phishing reports hosted on a domain that is itself in Tranco (shared hosting,
-  compromised popular sites, URL shorteners) are excluded: a domain-level model
-  cannot judge them, and that is the reputation layer's job.
-
-Never visits any URL. Usage:
-  python ml/train.py --phishing .benchmark/data/online-valid.csv --benign .benchmark/data/top-1m.csv
+  python ml/train.py --links links.jsonl --feat feat --text-end 2026-06-01 --tree-end 2026-09-01 --val-end 2026-10-01
 """
-from __future__ import annotations
-
-import argparse
-import base64
-import csv
-import hashlib
-import json
-import random
-import struct
-from datetime import datetime, timezone
+import argparse, base64, hashlib, json
 from pathlib import Path
-from urllib.parse import urlsplit
-
+import lightgbm as lgb
 import numpy as np
-import tldextract
-from scipy.sparse import csr_matrix
+from scipy.sparse import csr_matrix, vstack
 from sklearn.linear_model import LogisticRegression
-from sklearn.metrics import average_precision_score, roc_auc_score, roc_curve
-
-from features import N_FEATURES, vector
+from sklearn.metrics import average_precision_score, roc_auc_score
 
 ROOT = Path(__file__).resolve().parent.parent
-EXTRACT = tldextract.TLDExtract(suffix_list_urls=())  # bundled public-suffix snapshot, no network
-TRAIN_START = "2026-01-01"  # older still-online reports are mostly long-lived compromised sites
-VAL_START = "2026-09-01"
-CUTOFF = "2026-10-01"
-SEED = 2401
+SIZE = 1 << 18
+DENSE = ["platform", "ip", "nameLength", "digits", "digitRun", "hyphens", "entropy", "vowels", "consonantRun", "subLabels", "subLength",
+    "hostLength", "pathLength", "depth", "queryLength", "queryParts", "hashLength", "hashEmail", "longToken", "pageFile", "hiddenDir", "cmsDir", "lureHost", "lurePath",
+    "brandExact", "brandName", "brandNear", "brandSub", "brandPath", "port", "userinfo", "punycode", "root", "rank"]
+HELD_OUT = {"jdm-contrib_jdm", "2factorauth_twofactorauth", "apple_password-manager-resources",
+            "outcoldman_hackernews-personal-blogs", "emmabostian_developer-portfolios", "hosts:Evavic44_portfolio-ideas", "hosts:open-domains_register", "hosts:thedev-id_thedev.id"}
 
+p = argparse.ArgumentParser()
+p.add_argument("--links", required=True); p.add_argument("--feat", required=True)
+p.add_argument("--start", default="2025-01-01"); p.add_argument("--text-end", required=True)
+p.add_argument("--tree-end", required=True); p.add_argument("--val-end", required=True)
+p.add_argument("--C", type=float, default=4.0)
+p.add_argument("--high-fpr", type=float, default=0.001); p.add_argument("--medium-fpr", type=float, default=0.005)
+p.add_argument("--shared-fpr", type=float, default=0.015); p.add_argument("--save"); p.add_argument("--report", help="also write the test report and test links"); p.add_argument("--cache")
+a = p.parse_args()
 
-def registrable(host: str) -> str | None:
-    parts = EXTRACT(host)
-    if not parts.domain or not parts.suffix:
-        return None
-    return f"{parts.domain}.{parts.suffix}".lower()
+rows = [json.loads(l) for l in open(a.links)]
+meta = [l.rstrip("\n").split("\t") for l in open(a.feat + ".meta")]
+y = np.array([r["y"] for r in rows]); date = np.array([r["d"] for r in rows]); src = np.array([r["s"] for r in rows])
+site = [m[0] for m in meta]; platform = np.array([m[2] == "1" for m in meta]); suffix = np.array([m[3] for m in meta])
+dense = np.fromfile(a.feat + ".dense", np.float32).reshape(len(rows), -1); assert dense.shape[1] == len(DENSE)
 
+def sparse(kind):
+    n = np.fromfile(f"{a.feat}.{kind}.len", np.int32); idx = np.fromfile(f"{a.feat}.{kind}.idx", np.int32)
+    ptr = np.concatenate([[0], np.cumsum(n)]); val = np.repeat(1 / np.sqrt(np.maximum(n, 1)), n).astype(np.float32)
+    return csr_matrix((val, idx, ptr), shape=(len(n), SIZE))
+H, P = sparse("host"), sparse("path")
 
-def load_phishing(path: Path) -> dict[str, str]:
-    """registrable domain -> earliest submission time."""
-    first_seen: dict[str, str] = {}
-    with path.open(encoding="utf-8", errors="replace") as handle:
-        for row in csv.DictReader(handle):
-            try:
-                host = urlsplit(row["url"]).hostname
-            except ValueError:
-                continue
-            domain = registrable(host or "")
-            if domain and (domain not in first_seen or row["submission_time"] < first_seen[domain]):
-                first_seen[domain] = row["submission_time"]
-    return first_seen
+# A site belongs to the period it was first reported in; repeats never cross periods.
+first = {}
+for s, yy, d in zip(site, y, date):
+    if yy and (s not in first or d < first[s]): first[s] = d
+fd = np.array([first.get(s, "") for s in site])
+bucket = np.array([int(hashlib.sha1(s.encode()).hexdigest()[:8], 16) % 100 for s in site])
+held_sites = {s for s, g in zip(site, src) if g in HELD_OUT}
+held = np.array([s in held_sites for s in site])
+cnt, keep = {}, np.ones(len(rows), bool)
+for i, s in enumerate(site):  # one campaign host cannot dominate
+    cnt[s] = cnt.get(s, 0) + 1
+    if cnt[s] > (3 if y[i] else 8): keep[i] = False
 
+phish = y == 1; good = (y == 0) & (fd == ""); listed = good & (src != "tranco")
+text = keep & ((phish & (fd >= a.start) & (fd < a.text_end)) | (good & ~held & (bucket < 55)))
+tree = keep & ((phish & (fd >= a.text_end) & (fd < a.tree_end)) | (listed & ~held & (bucket >= 55) & (bucket < 75)))
+val  = keep & ((phish & (fd >= a.tree_end) & (fd < a.val_end)) | (listed & ~held & (bucket >= 75) & (bucket < 85)))
+test = keep & ((phish & (fd >= a.val_end)) | (listed & (held | (bucket >= 85))))
+for n, m in dict(text=text, tree=tree, val=val, test=test).items(): print(n, "phish", int((m & phish).sum()), "ordinary", int((m & ~phish).sum()), flush=True)
 
-def load_tranco(path: Path) -> list[str]:
-    with path.open() as handle:
-        return [line.split(",", 1)[1].strip().lower() for line in handle if "," in line]
+def quantise(w):
+    s = np.abs(w).max() / 127; return np.round(w / s).astype(np.int8), float(s)
+def fit(X, m):
+    c = LogisticRegression(C=a.C, max_iter=120, solver="lbfgs", class_weight="balanced").fit(X[m], y[m])
+    q, s = quantise(c.coef_[0]); return q, s, float(c.intercept_[0])
+haspath = np.diff(P.indptr) > 0
+hq, pq = fit(H, text), fit(P, text & haspath)
+sc = lambda X, q: X @ (q[0].astype(np.float32) * q[1]) + q[2]
+hs = np.round(sc(H, hq), 4); ps = np.where(haspath, np.round(sc(P, pq), 4), 0)
+F = np.column_stack([hs, ps, dense]).astype(np.float64); names = ["hostText", "pathText"] + DENSE
+w = np.ones(len(y)); w[phish] = (tree & ~phish).sum() / max(1, (tree & phish).sum())
+ds = lgb.Dataset(F[tree], y[tree], weight=w[tree], feature_name=names)
+dv = lgb.Dataset(F[val], y[val], reference=ds)
+bst = lgb.train(dict(objective="binary", learning_rate=0.05, num_leaves=31, min_data_in_leaf=60, feature_fraction=0.8, bagging_fraction=0.8, bagging_freq=1,
+    lambda_l2=5, metric="average_precision", verbose=-1, num_threads=2, seed=2401, deterministic=True), ds, 500, [dv], callbacks=[lgb.early_stopping(50, verbose=False)])
+s = bst.predict(F, raw_score=True)
+print("trees", bst.best_iteration, sorted(zip(bst.feature_importance("gain").round(), names), reverse=True)[:14])
 
-
-def matrix(domains: list[str]) -> csr_matrix:
-    rows, cols, vals = [], [], []
-    for r, domain in enumerate(domains):
-        for c, v in vector(domain).items():
-            rows.append(r); cols.append(c); vals.append(v)
-    return csr_matrix((vals, (rows, cols)), shape=(len(domains), N_FEATURES), dtype=np.float32)
-
-
-def recall_at_fpr(y, scores, target_fpr):
-    fpr, tpr, thr = roc_curve(y, scores)
-    ok = np.where(fpr <= target_fpr)[0]
-    i = ok[-1]
-    return float(tpr[i]), float(thr[i]), float(fpr[i])
-
-
-def split_benign(domain: str) -> str:
-    bucket = int(hashlib.sha256(f"{SEED}:{domain}".encode()).hexdigest(), 16) % 100
-    return "test" if bucket < 30 else ("val" if bucket < 45 else "train")
-
-
-def main() -> None:
-    parser = argparse.ArgumentParser()
-    parser.add_argument("--phishing", type=Path, required=True)
-    parser.add_argument("--benign", type=Path, required=True)
-    parser.add_argument("--benign-sample", type=int, default=40000)
-    parser.add_argument("--out", type=Path, default=ROOT / "assets" / "domain-model.json")
-    parser.add_argument("--report", type=Path, default=ROOT / "docs" / "model-report.json")
-    args = parser.parse_args()
-
-    phishing = load_phishing(args.phishing)
-    tranco = load_tranco(args.benign)
-    tranco_set = set(tranco)
-    excluded_shared = sorted(d for d in phishing if d in tranco_set)
-    phishing = {d: t for d, t in phishing.items() if d not in tranco_set}
-
-    rng = random.Random(SEED)
-    benign = rng.sample(tranco, args.benign_sample)  # uniform over all ranks, not just the top
-
-    ordered = sorted(phishing.items(), key=lambda kv: kv[1])
-    phish_train = [d for d, t in ordered if TRAIN_START <= t < VAL_START]
-    phish_val = [d for d, t in ordered if VAL_START <= t < CUTOFF]
-    post = [d for d, t in ordered if t >= CUTOFF]
-    dropped_old = sum(1 for _, t in ordered if t < TRAIN_START)
-    splits = {"train": ([], []), "val": ([], []), "test": ([], [])}
-    for d in phish_train: splits["train"][0].append(d); splits["train"][1].append(1)
-    for d in phish_val: splits["val"][0].append(d); splits["val"][1].append(1)
-    for d in post: splits["test"][0].append(d); splits["test"][1].append(1)
-    for d in benign:
-        s = split_benign(d); splits[s][0].append(d); splits[s][1].append(0)
-
-    X = {k: matrix(v[0]) for k, v in splits.items()}
-    y = {k: np.array(v[1]) for k, v in splits.items()}
-
-    best = None
-    for C in (0.3, 1, 3, 10, 30):
-        model = LogisticRegression(C=C, max_iter=2000, class_weight="balanced")
-        model.fit(X["train"], y["train"])
-        ap = average_precision_score(y["val"], model.decision_function(X["val"]))
-        print(f"C={C:<5} validation average precision {ap:.4f}")
-        if best is None or ap > best[0]:
-            best = (ap, C, model)
-    _, C, model = best
-
-    # Operating thresholds are chosen on validation only, then frozen for the test.
-    val_scores = model.decision_function(X["val"])
-    _, thr_high, _ = recall_at_fpr(y["val"], val_scores, 0.001)
-    _, thr_medium, _ = recall_at_fpr(y["val"], val_scores, 0.01)
-
-    test_scores = model.decision_function(X["test"])
-    yt = y["test"]
-    neg, pos = test_scores[yt == 0], test_scores[yt == 1]
-    def at(thr):
-        return {"recall": float((pos >= thr).mean()), "false_positive_rate": float((neg >= thr).mean())}
-    report = {
-        "generated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
-        "windows": {"train": [TRAIN_START, VAL_START], "validation": [VAL_START, CUTOFF], "test_from": CUTOFF},
-        "dropped_pre_window_phishing_domains": dropped_old,
-        "chosen_C": C,
-        "counts": {k: {"phishing": int(v.sum()), "benign": int((v == 0).sum())} for k, v in y.items()},
-        "excluded_shared_hosting_domains": len(excluded_shared),
-        "test": {
-            "roc_auc": float(roc_auc_score(yt, test_scores)),
-            "average_precision": float(average_precision_score(yt, test_scores)),
-            "high_threshold_from_val": at(thr_high),
-            "medium_threshold_from_val": at(thr_medium),
-        },
-    }
-    print(json.dumps(report, indent=2))
-
-    weights = model.coef_[0].astype(np.float32)
-    args.out.write_text(json.dumps({
-        "version": 1,
-        "nFeatures": N_FEATURES,
-        "ngramSizes": [2, 3, 4, 5],
-        "bias": float(model.intercept_[0]),
-        "thresholds": {"high": float(thr_high), "medium": float(thr_medium)},
-        "weights": base64.b64encode(weights.tobytes()).decode(),
-        "trainedOn": f"PhishTank verified-online domains first reported {TRAIN_START} to {VAL_START}; Tranco top-1M sample",
-    }))
-    args.report.write_text(json.dumps(report, indent=2) + "\n")
-
-    # Parity fixture: JS must reproduce these scores.
-    fixture = splits["test"][0][:200:2] + splits["test"][0][-100::2]
-    (ROOT / "tests" / "fixtures").mkdir(parents=True, exist_ok=True)
-    hosts = ["www.google.com", "login.secure.example.co.uk", "a.b.c.kobe.jp", "city.kobe.jp",
-             "foo.bar.sch.uk", "pm-depozyt61592.cyou", "xn--80ak6aa92e.com", "shop.amazon.co.jp", "localhost"]
-    (ROOT / "tests" / "fixtures" / "model-parity.json").write_text(json.dumps({
-        "scores": [{"domain": d, "score": float(model.decision_function(matrix([d]))[0])} for d in fixture],
-        "registrable": [{"host": h, "domain": registrable(h)} for h in hosts],
-    }))
-    # Held-out split for the JS end-to-end comparison (kept out of Git with .benchmark/).
-    (ROOT / ".benchmark" / "test-split.json").write_text(json.dumps(
-        [{"domain": d, "label": int(l)} for d, l in zip(*splits["test"])]))
-
-
-if __name__ == "__main__":
-    main()
+print("validation AP", round(average_precision_score(y[val], s[val]), 5), "recall at 0.5% false alarms", round(float((s[val & phish] >= np.quantile(s[val & ~phish], .995)).mean()), 4))
+# Free-hosted sites get their own cut-offs, so a student's portfolio is not judged by the bar for a shop.
+T = {}
+for kind, m, hf, mf in (("own", ~platform, a.high_fpr, a.medium_fpr), ("shared", platform, 2 * a.high_fpr, a.shared_fpr)):
+    ok = val & ~phish & m; T[kind] = {"high": float(np.quantile(s[ok], 1 - hf)), "medium": float(np.quantile(s[ok], 1 - mf))}
+    print(kind, int(ok.sum()), T[kind])
+high = np.where(platform, T["shared"]["high"], T["own"]["high"]); medium = np.where(platform, T["shared"]["medium"], T["own"]["medium"])
+def at(m, t): return float((s[m] >= t[m]).mean()) if m.any() else float("nan")
+def line(name, m):
+    r = dict(n=int(m.sum()), medium=round(at(m, medium), 4), high=round(at(m, high), 4)); print(f"{name:34} n={r['n']:6}  flagged {r['medium']:.2%}  high {r['high']:.2%}"); return r
+tp, tn = test & phish, test & ~phish
+rep = {"windows": vars(a), "groups": {}}
+if tp.any():
+    rep |= {"roc_auc": roc_auc_score(y[test], s[test]), "average_precision": average_precision_score(y[test], s[test])}
+    print("AUC", rep["roc_auc"], "AP", rep["average_precision"], "| host text alone", roc_auc_score(y[test], hs[test]))
+own_dom = ~platform; ranked = np.array([r["r"] for r in rows])
+for n, m in {"phishing: all": tp, "phishing: OpenPhish": tp & (src == "openphish"), "phishing: PhishTank": tp & (src == "phishtank"),
+    "phishing: free hosting": tp & platform, "phishing: own domain": tp & own_dom, "phishing: own domain, unranked": tp & own_dom & (ranked == 0), "phishing: ranked domain": tp & own_dom & (ranked > 0),
+    "ordinary: all": tn, "ordinary: unseen sources": tn & held, "ordinary: account pages": tn & np.isin(src, ["jdm-contrib_jdm", "2factorauth_twofactorauth", "apple_password-manager-resources"]),
+    "ordinary: unranked": tn & (ranked == 0) & own_dom, "ordinary: free hosting": tn & platform, "ordinary: pages.dev": tn & (suffix == "pages.dev"), "ordinary: vercel.app": tn & (suffix == "vercel.app"), "ordinary: github.io": tn & (suffix == "github.io"),
+    "ordinary: free hosting, unseen": tn & platform & held}.items():
+    if m.any(): rep["groups"][n] = line(n, m)
+if a.cache: np.savez(a.cache, s=s, test=test, val=val, y=y, hs=hs, ps=ps, high=high, medium=medium); 
+if a.report:
+    with open(a.links.replace("links.jsonl", "test-links.jsonl"), "w") as f:
+        for i in np.where(test)[0]: f.write(json.dumps({"u": rows[i]["u"], "y": int(y[i]), "s": rows[i]["s"], "platform": bool(platform[i]), "held": bool(held[i])}) + "\n")
+    Path(a.report).write_text(json.dumps(rep, indent=1, default=str) + "\n")
+if a.save:
+    def node(t):
+        if "leaf_value" in t: return [round(t["leaf_value"], 5)]
+        assert t["decision_type"] == "<="
+        return [t["split_feature"], t["threshold"], node(t["left_child"]), node(t["right_child"])]
+    trees = [node(t["tree_structure"]) for t in bst.dump_model(num_iteration=bst.best_iteration)["tree_info"]]
+    b = lambda q: {"w": base64.b64encode(q[0].tobytes()).decode(), "scale": q[1], "bias": q[2]}
+    out = {"version": 2, "size": SIZE, "host": b(hq), "path": b(pq), "features": names, "trees": trees, "thresholds": T,
+           "trainedThrough": a.val_end}
+    Path(a.save).write_text(json.dumps(out, separators=(",", ":")))
+    pick = np.random.default_rng(1).choice(np.where(test)[0], 300, replace=False)
+    (ROOT / "tests/fixtures/links-parity.json").write_text(json.dumps([{"u": rows[i]["u"], "r": rows[i]["r"], "s": round(float(s[i]), 5)} for i in pick if (y[i] == 0)][:120] ))
