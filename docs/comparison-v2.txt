@@ -1,0 +1,18 @@
+
+Before (v0.3)  (57 µs per link)
+  phishing, own domain       n=  8737  flagged  31.97%   stopped  12.17%
+  phishing, free hosting     n= 24680  flagged  37.29%   stopped   0.21%
+  phishing, all              n= 33417  flagged  35.90%   stopped   3.34%
+  ordinary, unseen sources   n= 16871  flagged   0.68%   stopped   0.02%
+  ordinary, own domain       n= 37254  flagged   0.70%   stopped   0.02%
+  ordinary, free hosting     n=  5694  flagged   0.68%   stopped   0.05%
+  ordinary, all              n= 42948  flagged   0.70%   stopped   0.03%
+
+Now (v1.0)  (145 µs per link)
+  phishing, own domain       n=  8737  flagged  72.86%   stopped  53.35%
+  phishing, free hosting     n= 24680  flagged  86.64%   stopped  64.05%
+  phishing, all              n= 33417  flagged  83.04%   stopped  61.25%
+  ordinary, unseen sources   n= 16871  flagged   1.13%   stopped   0.08%
+  ordinary, own domain       n= 37254  flagged   0.49%   stopped   0.06%
+  ordinary, free hosting     n=  5694  flagged   3.02%   stopped   0.19%
+  ordinary, all              n= 42948  flagged   0.82%   stopped   0.08%
