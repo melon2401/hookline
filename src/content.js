@@ -1,185 +1,165 @@
 (function () {
   "use strict";
-  if (!globalThis.HooklineScorer || globalThis.__hooklineLoaded) return;
-  globalThis.__hooklineLoaded = true;
+  if (globalThis.__hookline) return;
+  globalThis.__hookline = true;
+  const asset = (n) => chrome.runtime.getURL(`assets/ui/${n}`);
+  const verdicts = new Map();  // "href|text" -> verdict
+  const queue = new Map();
+  let enabled = true, timer = 0, card = null, shadow = null, anchor = null, hoverTimer = 0, hideTimer = 0;
 
-  const state = { enabled: true, trusted: [], activeLink: null, activeResult: null, hideTimer: null };
-  const host = document.createElement("div");
-  host.id = "hookline-root";
-  host.style.cssText = "all:initial;position:fixed;inset:0;z-index:2147483647;pointer-events:none";
-  const shadow = host.attachShadow({ mode: "closed" });
-  document.documentElement.appendChild(host);
+  const textOf = (a) => (a.textContent || "").trim().slice(0, 120);
+  const keyOf = (a) => `${a.href}|${textOf(a)}`;
+  const bare = (h) => h.replace(/^www\./, "");
+  const skip = (a) => !/^https?:$/.test(a.protocol) || bare(a.hostname) === bare(location.hostname);
+  // After an update Chrome cuts old tabs off from the extension; stay quiet instead of throwing.
+  const ask = (message) => new Promise((done) => { try { chrome.runtime.sendMessage(message, (r) => { void chrome.runtime.lastError; done(r); }); } catch { done(null); } });
 
-  const style = document.createElement("style");
-  style.textContent = `
-    @font-face{font-family:Montserrat;src:url('${chrome.runtime.getURL("assets/montserrat.ttf")}') format('truetype');font-style:normal;font-weight:100 900;font-display:swap}
-    *{box-sizing:border-box}.hl-card{--wash:#f9d9a0;--ink:#6e2f0f;--accent:#ffc44d;position:fixed;width:min(370px,calc(100vw - 24px));padding:18px;border:1.5px solid var(--ink);border-radius:12px;background:var(--wash);color:var(--ink);font-family:Montserrat,Arial,sans-serif;box-shadow:0 14px 38px rgba(28,18,12,.18);pointer-events:auto;opacity:0;transform:translateY(5px) scale(.99);transition:opacity .13s ease,transform .13s ease}
-    .hl-card[data-level=low]{--wash:#ddefdd;--ink:#173f31;--accent:#82dfb2}.hl-card[data-level=medium]{--wash:#ffe1a1;--ink:#6e2f0f;--accent:#ffc44d}.hl-card[data-level=high]{--wash:#f2c5c7;--ink:#641e2b;--accent:#ff8294}.hl-card[data-open=true]{opacity:1;transform:none}.hl-brand{display:flex;align-items:center;gap:9px;margin-bottom:12px;font-size:13px;font-weight:700;letter-spacing:.01em}.hl-brand svg{width:27px;height:27px;flex:none}.hl-title{margin:0 0 13px;font-size:20px;line-height:1.25;font-weight:750;letter-spacing:-.025em}.hl-rule{height:1px;background:var(--ink);opacity:.35;margin-bottom:13px}.hl-reasons{margin:0;padding-left:20px;display:grid;gap:8px;font-size:13px;font-weight:500;line-height:1.42}.hl-actions{display:flex;align-items:center;gap:10px;margin-top:17px}.hl-btn{appearance:none;border:0;font:650 13px/1 Montserrat,Arial,sans-serif;cursor:pointer}.hl-back{min-width:132px;padding:13px 18px;border-radius:7px;background:#111;color:var(--accent)}.hl-open{padding:13px 10px;background:transparent;color:var(--ink)}.hl-btn:focus-visible{outline:3px solid var(--accent);outline-offset:3px}.hl-marked{ text-decoration-line:underline!important;text-decoration-style:solid!important;text-decoration-color:var(--hl-color)!important;text-decoration-thickness:2px!important;text-underline-offset:3px!important}.hl-dot{display:inline-block;width:7px;height:7px;margin-left:4px;border:1px solid currentColor;border-radius:50%;background:var(--hl-color);vertical-align:super}
-    .hl-card{width:min(440px,calc(100vw - 24px));padding:12px 16px;border-radius:8px;visibility:hidden;max-height:calc(100vh - 24px);overflow:auto}
-    .hl-card[data-open=true]{visibility:visible}
-    .hl-card[data-level=low]{--wash:#bfe5cc}
-    .hl-card[data-level=medium]{--wash:#ffd17a}
-    .hl-card[data-level=high]{--wash:#eda4ae}
-    .hl-brand{margin-bottom:6px}.hl-brand img{width:22px;height:22px}
-    .hl-title{font-size:17px;margin-bottom:8px}.hl-rule{margin-bottom:8px}
-    .hl-reasons{gap:3px}.hl-actions{margin-top:10px}
-    .hl-back,.hl-open{padding-block:9px}
-    @media(prefers-reduced-motion:reduce){.hl-card{transition:none}}
-  `;
-  shadow.appendChild(style);
-
-  const logo = `<img src="${chrome.runtime.getURL("assets/logo.svg")}" alt="">`;
-  const card = document.createElement("aside");
-  card.className = "hl-card";
-  card.setAttribute("role", "dialog");
-  card.setAttribute("aria-label", "Hookline link warning");
-  shadow.appendChild(card);
-
-  function domainIsTrusted(url) {
-    try { return state.trusted.includes(new URL(url).hostname); } catch { return false; }
+  /* ---- quietly look at links ---- */
+  function look(root) {
+    if (!enabled) return;
+    if (root.matches?.("a[href]")) add(root);
+    root.querySelectorAll?.("a[href]").forEach(add);
+  }
+  function add(a) {
+    if (skip(a)) { if (a.dataset.hookline) mark(a, null); return; }
+    const known = verdicts.get(keyOf(a));
+    if (known) return mark(a, known);
+    const k = keyOf(a);
+    if (!queue.has(k)) queue.set(k, new Set());
+    queue.get(k).add(a);
+    if (!timer) timer = setTimeout(flush, 120);
+  }
+  async function flush() {
+    timer = 0;
+    const batch = [...queue.entries()].slice(0, 200);
+    batch.forEach(([k]) => queue.delete(k));
+    if (queue.size) timer = setTimeout(flush, 30);
+    const links = batch.map(([, set]) => { const [a] = set; return { href: a.href, text: textOf(a) }; });
+    const results = await ask({ type: "judge", links });
+    if (!results) return;
+    if (verdicts.size > 8000) verdicts.clear();
+    batch.forEach(([k, set], i) => { verdicts.set(k, results[i]); set.forEach((a) => { if (keyOf(a) === k) mark(a, results[i]); }); });
+    count();
+  }
+  function mark(a, v) {
+    if (v && v.level !== "low" && enabled) { if (a.dataset.hookline !== v.level) a.dataset.hookline = v.level; }
+    else if (a.dataset.hookline) delete a.dataset.hookline;
+  }
+  function count() {
+    const n = (l) => new Set([...document.querySelectorAll(`a[data-hookline="${l}"]`)].map((a) => a.href)).size;
+    const high = n("high");
+    if (window === top) ask({ type: "count", risky: high + n("medium"), high });
   }
 
+  /* ---- the note ---- */
+  const CSS = `
+    *{box-sizing:border-box;margin:0}
+    .c{position:fixed;width:min(304px,calc(100vw - 24px));padding:15px 16px 14px;border-radius:5px;overflow:hidden;pointer-events:auto;
+      font:500 14px/1.36 HL,"Helvetica Neue",Arial,sans-serif;letter-spacing:-.012em;text-align:left;color:#2b1600;background:#ffcb1f url("${asset("yellow.webp")}") 0 0/240px;
+      box-shadow:0 1px 1px rgba(30,10,0,.25),0 10px 28px rgba(30,10,0,.26);animation:in .16s ease-out}
+    .c.high{color:#fff;background:#c8201c url("${asset("red.webp")}") 0 0/240px}
+    @keyframes in{from{opacity:0;transform:translateY(4px)}}
+    img{position:absolute;right:-26px;top:-24px;width:112px;height:112px;pointer-events:none}
+    h2{font:600 22px/1 HL,"Helvetica Neue",Arial,sans-serif;letter-spacing:-.045em;padding-right:76px;text-wrap:balance}
+    .to{margin:9px 74px 0 0;font-weight:700;overflow-wrap:anywhere}
+    p{margin-top:9px} .to+p{margin-top:3px}
+    .b{display:flex;align-items:center;gap:6px;margin-top:13px}
+    button{font:600 13.5px/1 HL,"Helvetica Neue",Arial,sans-serif;letter-spacing:-.015em;border:0;border-radius:4px;padding:10px 13px;cursor:pointer;color:inherit;background:none}
+    .back{background:#fff;color:#8c0f12} .go{text-decoration:underline;text-underline-offset:3px;text-decoration-thickness:1px}
+    button:focus-visible{outline:2px solid currentColor;outline-offset:2px}
+    @media (prefers-reduced-motion:reduce){.c{animation:none}}`;
 
-  function positionCard(link) {
-    const r = link.getBoundingClientRect();
-    const width = card.offsetWidth;
-    let left = r.right + 12;
-    if (left + width > innerWidth - 12) left = Math.max(12, r.left - width - 12);
-    let top = r.top - 18;
-    const estimate = card.offsetHeight;
-    if (top + estimate > innerHeight - 12) top = Math.max(12, innerHeight - estimate - 12);
-    card.style.left = `${left}px`;
-    card.style.top = `${top}px`;
+  function make() {
+    if (shadow) return;
+    const host = document.createElement("div");
+    host.style.cssText = "all:initial!important;position:fixed!important;inset:0!important;z-index:2147483647!important;pointer-events:none!important";
+    shadow = host.attachShadow({ mode: "closed" });
+    const style = document.createElement("style"); style.textContent = CSS; shadow.append(style);
+    document.documentElement.append(host);
+    // Loaded as bytes so a page's own font rules can't block it.
+    fetch(asset("type.woff2")).then((r) => r.arrayBuffer()).then((b) => new FontFace("HL", b, { weight: "300 800" }).load()).then((f) => { document.fonts.add(f); position(); }).catch(() => {});
   }
+  const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text) n.textContent = text; return n; };
 
-  function renderCard(link, result) {
-    clearTimeout(state.hideTimer);
-    state.activeLink = link;
-    state.activeResult = result;
-    card.dataset.level = result.level;
-    card.innerHTML = `<div class="hl-brand">${logo}<span>Hookline</span></div><h2 class="hl-title">${result.title}</h2><div class="hl-rule"></div><ul class="hl-reasons">${result.reasons.map((reason) => `<li>${escapeHtml(reason)}</li>`).join("")}</ul><div class="hl-actions"><button class="hl-btn hl-back" type="button">Go back</button><button class="hl-btn hl-open" type="button">Open anyway</button></div>`;
-    positionCard(link);
-    card.dataset.open = "true";
-    card.querySelector(".hl-back").addEventListener("click", hideCard);
-    card.querySelector(".hl-open").addEventListener("click", () => {
-      const href = result.url;
-      hideCard();
-      if (location.protocol === "file:" && link.hasAttribute("data-hookline-demo")) return;
-      if (/^https?:\/\//i.test(href)) location.assign(href);
-    });
+  function show(v, { at = null, held = false, page = false } = {}) {
+    make(); hide();
+    anchor = at;
+    card = el("section", `c ${v.level}`);
+    const img = el("img"); img.src = asset(v.level === "high" ? "tomato.webp" : "lemon.webp"); img.alt = "";
+    card.append(img, el("h2", "", page ? "This page looks like phishing" : v.level === "high" ? "This looks like phishing" : "Look twice at this one"), el("div", "to", v.site));
+    v.reasons.slice(0, held || page ? 2 : 1).forEach((r) => card.append(el("p", "", r)));
+    if (held || page) {
+      card.setAttribute("role", "alertdialog"); card.setAttribute("aria-label", "Hookline stopped a risky link");
+      const row = el("div", "b"), back = el("button", "back", page ? "Leave this page" : "Don’t open it"), go = el("button", "go", page ? "Stay" : "Open anyway");
+      back.onclick = () => { hide(); if (page) { if (history.length > 1) history.back(); else location.replace("about:blank"); } };
+      go.onclick = async () => { const blank = at && at.target === "_blank"; hide(); await ask({ type: "allow", site: v.site }); if (!page) { if (blank) window.open(v.url, "_blank", "noopener"); else location.assign(v.url); } };
+      row.append(back, go); card.append(row);
+      card.addEventListener("keydown", (e) => { if (e.key === "Escape") { hide(); at?.focus(); } });
+    } else { card.setAttribute("role", "status"); }
+    card.dataset.held = held || page ? "1" : "";
+    card.addEventListener("mouseenter", () => clearTimeout(hideTimer)); card.addEventListener("mouseleave", later);
+    shadow.append(card); position();
+    if (held) card.querySelector(".back").focus({ preventScroll: true });
   }
-
-  function escapeHtml(value) {
-    return String(value).replace(/[&<>'"]/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "'": "&#39;", '"': "&quot;" })[char]);
+  function position() {
+    if (!card) return;
+    const w = card.offsetWidth, h = card.offsetHeight;
+    if (!anchor) { card.style.right = "16px"; card.style.top = "16px"; return; }
+    const r = [...anchor.getClientRects()].pop() || anchor.getBoundingClientRect();
+    const below = r.bottom + 8 + h < innerHeight - 8;
+    card.style.left = `${Math.max(12, Math.min(r.left, innerWidth - w - 12))}px`;
+    card.style.top = `${below ? r.bottom + 8 : Math.max(12, r.top - h - 8)}px`;
   }
+  function hide() { clearTimeout(hideTimer); clearTimeout(hoverTimer); card?.remove(); card = null; anchor = null; }
+  function later() { clearTimeout(hideTimer); if (card && !card.dataset.held) hideTimer = setTimeout(hide, 160); }
 
-  function hideCard() {
-    card.dataset.open = "false";
-    state.activeLink = null;
-    state.activeResult = null;
+  const linkAt = (e) => e.composedPath().find((n) => n instanceof HTMLAnchorElement && n.href);
+  document.addEventListener("mouseover", (e) => {
+    const a = linkAt(e); if (!a || !enabled) return;
+    if (a === anchor) { clearTimeout(hideTimer); return; }
+    clearTimeout(hoverTimer);
+    if (!a.dataset.hookline || card?.dataset.held) return;          // safe links: nothing happens
+    hoverTimer = setTimeout(() => { const v = verdicts.get(keyOf(a)); if (v && v.level !== "low") show(v, { at: a }); }, 220);
+  }, { passive: true });
+  document.addEventListener("mouseout", (e) => { const a = linkAt(e); if (a && !a.contains(e.relatedTarget)) { clearTimeout(hoverTimer); later(); } }, { passive: true });
+  document.addEventListener("focusin", (e) => { const a = linkAt(e); if (a?.dataset.hookline && !card && a.matches(":focus-visible")) { const v = verdicts.get(keyOf(a)); if (v) show(v, { at: a }); } });
+  document.addEventListener("focusout", later);
+  addEventListener("scroll", () => { if (card && anchor) { if (card.dataset.held) position(); else hide(); } }, { passive: true, capture: true });
+  addEventListener("pointerdown", (e) => { if (card && anchor && !e.composedPath().includes(shadow.host) && linkAt(e) !== anchor) hide(); }, true);
+
+  function hold(e) {
+    if (e.type === "auxclick" && e.button !== 1) return;
+    const a = linkAt(e); if (!a || !enabled) return;
+    const v = verdicts.get(keyOf(a));
+    if (v?.level !== "high" || a.dataset.hookline !== "high") return;
+    e.preventDefault(); e.stopImmediatePropagation(); show(v, { at: a, held: true });
   }
+  addEventListener("click", hold, true); addEventListener("auxclick", hold, true);
 
-  function scheduleHide() {
-    clearTimeout(state.hideTimer);
-    state.hideTimer = setTimeout(() => {
-      if (!card.matches(":hover") && !state.activeLink?.matches(":hover,:focus")) hideCard();
-    }, 180);
+  /* ---- start ---- */
+  async function checkPage() {
+    if (window !== top || !/^https?:$/.test(location.protocol)) return;
+    const [v] = (await ask({ type: "judge", links: [{ href: location.href, text: "" }] })) || [];
+    if (!v) return;
+    // A page only interrupts you if it is high risk, or doubtful and asking for a password.
+    if (v.level === "high" || (v.level === "medium" && document.querySelector('input[type="password"]'))) show({ ...v, level: "high" }, { page: true });
   }
-
-  const markers = new WeakMap();
-
-  function assess(link) {
-    const href = link.href;
-    if (!state.enabled || !/^https?:\/\//i.test(href) || domainIsTrusted(href)) return null;
-    return HooklineScorer.scoreUrl(href, location.href);
+  function apply(on) {
+    enabled = on;
+    if (on) look(document); else { hide(); document.querySelectorAll("a[data-hookline]").forEach((a) => delete a.dataset.hookline); count(); }
   }
-
-  function decorate(link) {
-    const result = assess(link);
-    if (result) link.dataset.hooklineRisk = result.level;
-    else delete link.dataset.hooklineRisk;
-    if (!markers.has(link)) {
-      markers.set(link, document.createElement("span"));
-      watchLink(link);
-    }
-    const dot = markers.get(link);
-    if (result && result.level !== "low") {
-      dot.className = "hookline-risk-dot";
-      dot.setAttribute("aria-hidden", "true");
-      if (dot.parentNode !== link) link.appendChild(dot);
-    } else {
-      dot.remove();
-    }
-    if (state.activeLink === link && state.activeResult?.url !== result?.url) hideCard();
-  }
-
-  function watchLink(link) {
-    function inspect() {
-      const current = assess(link);
-      if (current) renderCard(link, current);
-    }
-    link.addEventListener("mouseenter", inspect);
-    link.addEventListener("focus", inspect);
-    link.addEventListener("mouseleave", scheduleHide);
-    link.addEventListener("blur", scheduleHide);
-    function warn(event) {
-      const current = assess(link);
-      if (current?.level !== "high") return;
-      event.preventDefault();
-      event.stopImmediatePropagation();
-      renderCard(link, current);
-      card.querySelector(".hl-back").focus();
-    }
-    link.addEventListener("click", warn, true);
-    link.addEventListener("auxclick", (event) => {
-      if (event.button === 1) warn(event);
-    }, true);
-  }
-
-  function scan(root = document) {
-    if (!state.enabled) return;
-    if (root.matches?.("a[href]")) decorate(root);
-    root.querySelectorAll?.("a[href]").forEach(decorate);
-  }
-
-  function applySettings(settings) {
-    state.enabled = settings.enabled;
-    state.trusted = settings.trustedSites;
-    clearTimeout(state.hideTimer);
-    hideCard();
-    document.querySelectorAll("a[href], a[data-hookline-risk]").forEach(decorate);
-  }
-
-  card.addEventListener("mouseleave", scheduleHide);
-  card.addEventListener("mouseenter", () => clearTimeout(state.hideTimer));
-
-  function loadSettings() {
-    const loadJson = (file) => fetch(chrome.runtime.getURL(file)).then((response) => response.ok ? response.json() : null).catch(() => null);
-    const loadFeed = Promise.all([
-      loadJson("assets/reputation.json").then((data) => data && HooklineScorer.loadReputation(data)),
-      loadJson("assets/domain-model.json").then((data) => data && globalThis.HooklineModel && HooklineModel.loadModel(data)),
-      loadJson("assets/public-suffixes.json").then((data) => data && globalThis.HooklineModel && HooklineModel.loadSuffixes(data))
-    ]).catch(() => false);
-    loadFeed.finally(() => {
-      chrome.storage.local.get({ enabled: true, trustedSites: [] }, (settings) => {
-        applySettings(settings);
-        chrome.storage.onChanged.addListener((changes, area) => {
-          if (area !== "local" || (!changes.enabled && !changes.trustedSites)) return;
-          applySettings({
-            enabled: changes.enabled ? changes.enabled.newValue ?? true : state.enabled,
-            trustedSites: changes.trustedSites ? changes.trustedSites.newValue ?? [] : state.trusted
-          });
-        });
-      });
-    });
-  }
-
-  const observer = new MutationObserver((records) => {
-    for (const record of records) {
-      if (record.type === "attributes" && record.target.matches("a")) decorate(record.target);
-      for (const node of record.addedNodes) if (node.nodeType === Node.ELEMENT_NODE) scan(node);
-    }
+  chrome.storage.local.get({ enabled: true }, (s) => { apply(s.enabled); if (s.enabled) checkPage(); });
+  chrome.storage.onChanged.addListener((c, area) => {
+    if (area === "session" && c.allowed || area === "local" && c.trustedSites) { verdicts.clear(); hide(); look(document); }
+    if (area === "local" && c.enabled) apply(c.enabled.newValue ?? true);
   });
-  observer.observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ["href"] });
-  loadSettings();
+  chrome.runtime.onMessage.addListener((m, _, reply) => { // the toolbar panel asks what is marked on this page
+    if (m.type !== "risky" || window !== top) return;
+    const seen = new Map();
+    document.querySelectorAll("a[data-hookline]").forEach((a) => { const v = verdicts.get(keyOf(a)); if (v && v.level !== "low") seen.set(v.site, v); });
+    reply([...seen.values()].sort((a, b) => (a.level < b.level ? -1 : 1)));
+  });
+  new MutationObserver((records) => {
+    for (const r of records) { if (r.type === "attributes") { if (r.target.matches("a")) add(r.target); } else r.addedNodes.forEach((n) => { if (n.nodeType === 1) look(n); }); }
+  }).observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ["href"] });
 })();
