@@ -1,19 +1,8 @@
-a[data-hookline-risk="medium"] { --hookline-mark: #d98618; }
-a[data-hookline-risk="high"] { --hookline-mark: #a8273f; }
-
-a:is([data-hookline-risk="medium"], [data-hookline-risk="high"]) {
-  text-decoration: underline solid var(--hookline-mark) 2px !important;
-  text-underline-offset: 3px !important;
+/* The only thing Hookline adds to a page: a small fruit after a link that needs a look. */
+a[data-hookline="medium"]::after, a[data-hookline="high"]::after {
+  content: "" !important; display: inline-block !important; position: static !important; float: none !important;
+  width: 15px !important; height: 15px !important; min-width: 0 !important; margin: 0 1px 0 4px !important; padding: 0 !important; border: 0 !important;
+  vertical-align: -2px !important; background: url("chrome-extension://__MSG_@@extension_id__/assets/ui/lemon-mark.png") center / contain no-repeat !important;
+  opacity: 1 !important; transform: none !important; animation: none !important;
 }
-
-a .hookline-risk-dot {
-  display: inline-block;
-  box-sizing: border-box;
-  width: 7px;
-  height: 7px;
-  margin-left: 4px;
-  border: 1px solid currentColor;
-  border-radius: 50%;
-  background: var(--hookline-mark);
-  vertical-align: super;
-}
+a[data-hookline="high"]::after { background-image: url("chrome-extension://__MSG_@@extension_id__/assets/ui/tomato-mark.png") !important; }
