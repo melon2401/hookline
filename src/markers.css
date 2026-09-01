@@ -1,0 +1,19 @@
+a[data-hookline-risk="medium"] { --hookline-mark: #d98618; }
+a[data-hookline-risk="high"] { --hookline-mark: #a8273f; }
+
+a:is([data-hookline-risk="medium"], [data-hookline-risk="high"]) {
+  text-decoration: underline solid var(--hookline-mark) 2px !important;
+  text-underline-offset: 3px !important;
+}
+
+a .hookline-risk-dot {
+  display: inline-block;
+  box-sizing: border-box;
+  width: 7px;
+  height: 7px;
+  margin-left: 4px;
+  border: 1px solid currentColor;
+  border-radius: 50%;
+  background: var(--hookline-mark);
+  vertical-align: super;
+}

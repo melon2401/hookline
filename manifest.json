@@ -1,0 +1,50 @@
+{
+  "manifest_version": 3,
+  "name": "Hookline",
+  "version": "0.3.0",
+  "description": "Quiet, inline warnings for links that deserve a second look.",
+  "permissions": [
+    "storage",
+    "activeTab",
+    "scripting"
+  ],
+  "host_permissions": [
+    "<all_urls>"
+  ],
+  "action": {
+    "default_title": "Hookline",
+    "default_popup": "popup/popup.html"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "http://*/*",
+        "https://*/*",
+        "file:///*"
+      ],
+      "js": [
+        "src/score.js",
+        "src/model.js",
+        "src/content.js"
+      ],
+      "css": [
+        "src/markers.css"
+      ],
+      "run_at": "document_idle"
+    }
+  ],
+  "web_accessible_resources": [
+    {
+      "resources": [
+        "assets/montserrat.ttf",
+        "assets/reputation.json",
+        "assets/logo.svg",
+        "assets/domain-model.json",
+        "assets/public-suffixes.json"
+      ],
+      "matches": [
+        "<all_urls>"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,43 @@
+{
+  "generated_at": "2026-12-18T06:05:19+00:00",
+  "windows": {
+    "train": [
+      "2026-01-01",
+      "2026-09-01"
+    ],
+    "validation": [
+      "2026-09-01",
+      "2026-10-01"
+    ],
+    "test_from": "2026-10-01"
+  },
+  "dropped_pre_window_phishing_domains": 1136,
+  "chosen_C": 1,
+  "counts": {
+    "train": {
+      "phishing": 1971,
+      "benign": 22092
+    },
+    "val": {
+      "phishing": 348,
+      "benign": 5913
+    },
+    "test": {
+      "phishing": 1428,
+      "benign": 11995
+    }
+  },
+  "excluded_shared_hosting_domains": 850,
+  "test": {
+    "roc_auc": 0.8904662657059489,
+    "average_precision": 0.7288953655347793,
+    "high_threshold_from_val": {
+      "recall": 0.3403361344537815,
+      "false_positive_rate": 0.0007503126302626094
+    },
+    "medium_threshold_from_val": {
+      "recall": 0.5511204481792717,
+      "false_positive_rate": 0.011671529804085035
+    }
+  }
+}
