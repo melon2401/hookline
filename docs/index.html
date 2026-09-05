@@ -1,0 +1,338 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hookline — check a link before you click</title>
+<meta name="description" content="Paste any link and Hookline scores its phishing risk with a trained classifier and URL rules, entirely in your browser.">
+<link rel="icon" href="assets/logo.svg" type="image/svg+xml">
+<style>
+@font-face{font-family:"Montserrat";src:url("assets/montserrat.ttf") format("truetype");font-weight:100 900;font-display:swap}
+:root{
+  --ink:#153f34;--ink-2:#2c5a4e;--muted:#5d6f69;--paper:#f6f1e7;--card:#fffdf8;--line:#e2dacb;
+  --coral:#d95534;--coral-soft:#fbe3da;--amber:#c98a14;--amber-soft:#f8ecd2;--green:#2f7a5b;--green-soft:#dcefe4;
+  --serif:"Iowan Old Style","Palatino Linotype",Palatino,Georgia,serif;--sans:"Montserrat",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--paper);color:var(--ink);font:17px/1.6 var(--serif);-webkit-font-smoothing:antialiased}
+a{color:var(--coral)}
+.wrap{max-width:1080px;margin:0 auto;padding:0 24px}
+header.top{display:flex;align-items:center;justify-content:space-between;padding:22px 0}
+.brand{display:flex;align-items:center;gap:10px;font:700 20px var(--sans);letter-spacing:-.01em;color:var(--ink);text-decoration:none}
+.brand img{width:34px;height:34px}
+nav.links{display:flex;gap:22px;font:600 12px var(--sans);letter-spacing:.12em;text-transform:uppercase}
+nav.links a{color:var(--ink-2);text-decoration:none}
+nav.links a:hover{color:var(--coral)}
+.hero{padding:56px 0 28px;display:grid;grid-template-columns:1.15fr .85fr;gap:48px;align-items:end}
+.eyebrow{display:inline-block;font:700 11px var(--sans);letter-spacing:.16em;text-transform:uppercase;background:var(--green-soft);color:var(--ink);padding:6px 10px;border-radius:999px}
+h1{font:600 clamp(40px,6vw,68px)/1.02 var(--serif);letter-spacing:-.02em;margin:18px 0 16px}
+h1 em{color:var(--coral);font-style:italic}
+.lede{font-size:19px;color:var(--ink-2);max-width:34ch;margin:0}
+.privacy{font:500 13px/1.5 var(--sans);color:var(--muted);border-left:3px solid var(--coral);padding:4px 0 4px 14px}
+.privacy b{color:var(--ink)}
+.checker{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:22px;box-shadow:0 30px 60px -40px rgba(21,63,52,.45);margin-top:8px}
+.tabs{display:flex;gap:6px;margin-bottom:14px}
+.tab{font:600 12px var(--sans);letter-spacing:.06em;border:1px solid var(--line);background:transparent;color:var(--ink-2);padding:8px 14px;border-radius:999px;cursor:pointer}
+.tab[aria-selected=true]{background:var(--ink);color:#fff;border-color:var(--ink)}
+form.one{display:flex;gap:10px}
+input[type=text],textarea{flex:1;width:100%;font:16px var(--mono);color:var(--ink);background:#fff;border:1.5px solid var(--line);border-radius:14px;padding:16px 18px;outline:none;transition:border-color .15s}
+input[type=text]:focus,textarea:focus{border-color:var(--ink)}
+textarea{min-height:130px;resize:vertical;line-height:1.5}
+button.go{font:700 15px var(--sans);background:var(--coral);color:#fff;border:0;border-radius:14px;padding:0 26px;cursor:pointer;transition:transform .1s,background .15s;white-space:nowrap}
+button.go:hover{background:#c4462a}
+button.go:active{transform:scale(.97)}
+.batch .go{margin-top:10px;padding:14px 26px}
+.examples{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px;align-items:center}
+.examples span{font:600 11px var(--sans);letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin-right:4px}
+.chip{font:13px var(--mono);background:var(--paper);border:1px solid var(--line);color:var(--ink-2);padding:6px 10px;border-radius:999px;cursor:pointer}
+.chip:hover{border-color:var(--ink)}
+.status{font:500 12px var(--sans);color:var(--muted);margin-top:12px;min-height:18px}
+/* result */
+.result{margin-top:22px;display:none}
+.result.show{display:block;animation:rise .35s ease-out}
+@keyframes rise{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.verdict{display:grid;grid-template-columns:auto 1fr;gap:22px;align-items:center;border-radius:20px;padding:22px 24px}
+.verdict.low{background:var(--green-soft)}.verdict.medium{background:var(--amber-soft)}.verdict.high{background:var(--coral-soft)}
+.gauge{width:108px;height:108px;position:relative}
+.gauge svg{width:100%;height:100%;transform:rotate(-90deg)}
+.gauge .num{position:absolute;inset:0;display:grid;place-items:center;font:800 30px var(--sans)}
+.gauge .num small{display:block;font:600 10px var(--sans);letter-spacing:.14em;text-align:center;color:var(--muted);margin-top:-6px}
+.level{font:800 13px var(--sans);letter-spacing:.16em;text-transform:uppercase}
+.low .level{color:var(--green)}.medium .level{color:var(--amber)}.high .level{color:var(--coral)}
+.vtitle{font:600 26px/1.2 var(--serif);margin:4px 0 6px}
+.vsub{font:500 13px var(--sans);color:var(--muted);margin:0}
+.anatomy{margin-top:18px;background:#fff;border:1px solid var(--line);border-radius:16px;padding:16px 18px}
+.anatomy h4,.reasons h4{font:700 11px var(--sans);letter-spacing:.16em;text-transform:uppercase;color:var(--muted);margin:0 0 10px}
+.url-parts{font:15px/1.7 var(--mono);word-break:break-all}
+.url-parts .p{color:#9aa6a1}.url-parts .sub{color:var(--ink-2)}.url-parts .reg{background:var(--ink);color:#fff;padding:2px 6px;border-radius:6px;font-weight:700}.url-parts .path{color:#9aa6a1}
+.url-note{font:500 13px/1.5 var(--sans);color:var(--muted);margin-top:8px}
+.reasons{margin-top:14px}
+.reasons ul{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.reasons li{display:flex;gap:10px;align-items:flex-start;font:500 14.5px/1.5 var(--sans);background:#fff;border:1px solid var(--line);border-radius:12px;padding:10px 14px}
+.reasons li i{flex:none;width:8px;height:8px;border-radius:50%;margin-top:8px;background:var(--coral)}
+.reasons li.ok i{background:var(--green)}
+.model-bar{margin-top:14px;background:#fff;border:1px solid var(--line);border-radius:16px;padding:14px 18px}
+.bar{position:relative;height:10px;border-radius:999px;background:linear-gradient(90deg,var(--green-soft),var(--amber-soft) 50%,var(--coral-soft));margin:12px 0 6px}
+.bar .t{position:absolute;top:-4px;width:2px;height:18px;background:var(--line)}
+.bar .dot{position:absolute;top:50%;width:18px;height:18px;border-radius:50%;background:var(--ink);border:3px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.2);transform:translate(-50%,-50%);transition:left .6s cubic-bezier(.2,.8,.2,1)}
+.bar-legend{display:flex;justify-content:space-between;font:600 11px var(--sans);color:var(--muted)}
+/* batch table */
+table.bt{width:100%;border-collapse:collapse;margin-top:16px;font:14px var(--sans)}
+.bt th{text-align:left;font:700 11px var(--sans);letter-spacing:.14em;text-transform:uppercase;color:var(--muted);padding:8px 10px;border-bottom:1px solid var(--line)}
+.bt td{padding:10px;border-bottom:1px solid var(--line);vertical-align:top}
+.bt td.u{font:13px var(--mono);word-break:break-all}
+.pill{display:inline-block;font:800 11px var(--sans);letter-spacing:.12em;text-transform:uppercase;padding:4px 9px;border-radius:999px}
+.pill.low{background:var(--green-soft);color:var(--green)}.pill.medium{background:var(--amber-soft);color:var(--amber)}.pill.high{background:var(--coral-soft);color:var(--coral)}
+/* sections */
+section.block{padding:72px 0;border-top:1px solid var(--line)}
+section.block h2{font:600 clamp(30px,4vw,42px)/1.1 var(--serif);letter-spacing:-.015em;margin:12px 0 14px}
+section.block p.intro{max-width:62ch;color:var(--ink-2);margin:0 0 34px}
+.layers{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+.layer{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:22px}
+.layer .n{font:800 12px var(--sans);color:var(--coral);letter-spacing:.14em}
+.layer h3{font:600 21px/1.25 var(--serif);margin:8px 0}
+.layer p{font:500 14px/1.6 var(--sans);color:var(--muted);margin:0}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:16px}
+.stat{background:var(--ink);color:#fff;border-radius:18px;padding:22px}
+.stat b{display:block;font:800 40px/1 var(--sans);letter-spacing:-.02em}
+.stat span{display:block;font:500 13px/1.5 var(--sans);color:#cfe0d9;margin-top:10px}
+.compare{margin-top:24px;width:100%;border-collapse:collapse;background:var(--card);border:1px solid var(--line);border-radius:18px;overflow:hidden;font:14px var(--sans)}
+.compare th,.compare td{padding:14px 16px;text-align:right;border-bottom:1px solid var(--line)}
+.compare th:first-child,.compare td:first-child{text-align:left}
+.compare th{font:700 11px var(--sans);letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
+.compare tr:last-child td{border-bottom:0;font-weight:700}
+.story{display:grid;grid-template-columns:1fr 1fr;gap:28px;margin-top:34px}
+.story div{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:24px}
+.story h3{font:600 22px var(--serif);margin:0 0 8px}
+.story p{font:500 14.5px/1.65 var(--sans);color:var(--ink-2);margin:0}
+.limits{list-style:none;padding:0;margin:0;display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.limits li{font:500 14.5px/1.6 var(--sans);background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px;color:var(--ink-2)}
+.cta{display:flex;gap:12px;flex-wrap:wrap;margin-top:24px}
+.btn{font:700 14px var(--sans);text-decoration:none;padding:14px 20px;border-radius:14px;border:1.5px solid var(--ink);color:var(--ink)}
+.btn.dark{background:var(--ink);color:#fff}
+footer{padding:36px 0 56px;border-top:1px solid var(--line);font:500 13px var(--sans);color:var(--muted);display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
+@media (max-width:860px){form.one{flex-direction:column}button.go{padding:15px 26px}.hero{grid-template-columns:1fr;gap:20px;padding-top:28px}.layers,.story,.limits{grid-template-columns:1fr}.stats{grid-template-columns:1fr 1fr}nav.links{display:none}.verdict{grid-template-columns:1fr}.compare{font-size:12px}.compare th,.compare td{padding:10px 8px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <a class="brand" href="#"><img src="assets/logo.svg" alt="">Hookline</a>
+    <nav class="links"><a href="#how">How it works</a><a href="#results">Results</a><a href="#limits">Limits</a><a href="https://github.com/melon2401/hookline">GitHub</a></nav>
+  </header>
+
+  <div class="hero">
+    <div>
+      <span class="eyebrow">Phishing link checker</span>
+      <h1>Check a link <em>before</em> you click it.</h1>
+      <p class="lede">Paste any link from an email, text or DM. Hookline shows how risky it looks, which part of the address really matters, and why.</p>
+    </div>
+    <p class="privacy"><b>Nothing leaves your browser.</b> The trained model, the phishing reputation data and the rules all run on this page. Hookline never opens or fetches the link you check.</p>
+  </div>
+
+  <div class="checker" id="checker">
+    <div class="tabs" role="tablist">
+      <button class="tab" role="tab" aria-selected="true" data-mode="one">One link</button>
+      <button class="tab" role="tab" aria-selected="false" data-mode="batch">Several links</button>
+    </div>
+    <form class="one" id="oneForm" autocomplete="off">
+      <input type="text" id="urlInput" placeholder="Paste a link, e.g. paypal-account-verify.top/login" aria-label="Link to check" spellcheck="false">
+      <button class="go" type="submit">Check link</button>
+    </form>
+    <form class="batch" id="batchForm" hidden>
+      <textarea id="batchInput" placeholder="One link per line" spellcheck="false" aria-label="Links to check"></textarea>
+      <button class="go" type="submit">Check all</button>
+    </form>
+    <div class="examples"><span>Try</span>
+      <button class="chip" data-url="https://www.google.com/search?q=weather">google.com</button>
+      <button class="chip" data-url="https://github.com/login">github.com/login</button>
+      <button class="chip" data-url="http://secure-paypal-account-verify.top/login/update">secure-paypal-account-verify.top</button>
+      <button class="chip" data-url="https://login.microsoftonline.com.account-security-check.xyz/signin">login.microsoftonline.com.account-…</button>
+      <button class="chip" data-url="http://203.0.113.17/secure-account-login/verify/password">203.0.113.17/…/password</button>
+      <button class="chip" data-url="https://bit.ly/3xYzAbC">bit.ly/3xYzAbC</button>
+    </div>
+    <div class="status" id="status">Loading the model…</div>
+
+    <div class="result" id="result">
+      <div class="verdict" id="verdict">
+        <div class="gauge"><svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="50" fill="none" stroke="rgba(21,63,52,.1)" stroke-width="12"/><circle id="arc" cx="60" cy="60" r="50" fill="none" stroke="currentColor" stroke-width="12" stroke-linecap="round" stroke-dasharray="0 314"/></svg><div class="num"><div><span id="scoreNum">0</span><small>RISK</small></div></div></div>
+        <div><div class="level" id="level"></div><div class="vtitle" id="vtitle"></div><p class="vsub" id="vsub"></p></div>
+      </div>
+      <div class="anatomy"><h4>Where this link really goes</h4><div class="url-parts" id="parts"></div><div class="url-note" id="partsNote"></div></div>
+      <div class="model-bar" id="modelBox"><h4 style="font:700 11px var(--sans);letter-spacing:.16em;text-transform:uppercase;color:var(--muted);margin:0">Trained model — how much the domain resembles recent phishing</h4><div class="bar" id="bar"><span class="t" id="tMed"></span><span class="t" id="tHigh"></span><span class="dot" id="dot"></span></div><div class="bar-legend"><span>Looks ordinary</span><span>Some resemblance</span><span>Strong resemblance</span></div></div>
+      <div class="reasons"><h4>What Hookline noticed</h4><ul id="reasons"></ul></div>
+    </div>
+    <div id="batchOut"></div>
+  </div>
+</div>
+
+<section class="block" id="how"><div class="wrap">
+  <span class="eyebrow">How it works</span>
+  <h2>Three checks, in order of confidence.</h2>
+  <p class="intro">Each link is scored out of 100. A score of 55 or more is high risk and 20 or more is medium. The checks below add to the score, and the strongest evidence counts the most.</p>
+  <div class="layers">
+    <div class="layer"><div class="n">01 · REPUTATION</div><h3>Known phishing pages</h3><p>A 512 KB Bloom filter built from verified PhishTank reports. An exact match is treated as high risk straight away.</p></div>
+    <div class="layer"><div class="n">02 · TRAINED MODEL</div><h3>Does the domain look like phishing?</h3><p>A logistic-regression model over character 2–5-grams of the registrable domain, trained on phishing domains first reported in 2026 and thousands of ordinary domains.</p></div>
+    <div class="layer"><div class="n">03 · URL RULES</div><h3>Classic tricks</h3><p>Hidden destinations after an @, raw IP addresses, look-alike encoded characters, link shorteners, stacked login keywords, unusual endings and more.</p></div>
+  </div>
+</div></section>
+
+<section class="block" id="results"><div class="wrap">
+  <span class="eyebrow">Measured, not guessed</span>
+  <h2>Tested on phishing it had never seen.</h2>
+  <p class="intro">The model was trained on domains reported January–August 2026, its thresholds were tuned on September data, and it was tested once on domains first reported from October 2026 on: 1,428 phishing domains and 11,995 ordinary ones.</p>
+  <div class="stats">
+    <div class="stat"><b>55%</b><span>of new phishing domains flagged (medium or high)</span></div>
+    <div class="stat"><b>34%</b><span>flagged high risk, the level that holds the click</span></div>
+    <div class="stat"><b>0.13%</b><span>of ordinary domains wrongly marked high risk</span></div>
+    <div class="stat"><b>0.89</b><span>ROC-AUC of the domain model on the held-out test</span></div>
+  </div>
+  <table class="compare">
+    <thead><tr><th>Scorer</th><th>Flagged</th><th>False positives</th><th>High-risk recall</th><th>High-risk FPR</th></tr></thead>
+    <tbody>
+      <tr><td>Rules only (v0.2)</td><td>4.13%</td><td>0.20%</td><td>0.00%</td><td>0.00%</td></tr>
+      <tr><td>Rules + trained model (v0.3)</td><td>55.18%</td><td>1.28%</td><td>34.10%</td><td>0.13%</td></tr>
+    </tbody>
+  </table>
+  <div class="story">
+    <div><h3>The first model was no better than a coin flip.</h3><p>Trained on every report in a still-online feed, it scored an AUC of 0.53 on 2026 phishing. Older reports that survive in that feed are mostly long-lived hacked websites, a different population from fresh phishing domains. Training only on a recent window fixed it.</p></div>
+    <div><h3>Built to avoid fooling itself.</h3><p>Each domain appears in only one split, shared-hosting domains are excluded, and the reputation filter is left out of the evaluation because it came from the same snapshot and would leak the answers.</p></div>
+  </div>
+</div></section>
+
+<section class="block" id="limits"><div class="wrap">
+  <span class="eyebrow">Honest limits</span>
+  <h2>What Hookline can’t tell you.</h2>
+  <ul class="limits">
+    <li>It misses about 45% of new phishing domains. A low score is not a guarantee that a link is safe.</li>
+    <li>It judges the domain name, not the page. Phishing hosted on hacked legitimate sites or shared hosting can look ordinary.</li>
+    <li>It never visits the link, so it can’t see where a shortened link finally lands.</li>
+    <li>The numbers come from one time split of one PhishTank snapshot. Phishing changes, so the model needs retraining to stay accurate.</li>
+  </ul>
+  <div class="cta">
+    <a class="btn dark" href="https://github.com/melon2401/hookline">See the code on GitHub</a>
+    <a class="btn" href="https://github.com/melon2401/hookline/blob/main/docs/MODEL-2026-12-18.md">Read the model write-up</a>
+    <a class="btn" href="https://github.com/melon2401/hookline#readme">Install the Chrome extension</a>
+  </div>
+</div></section>
+
+<div class="wrap"><footer><span>Hookline · built by <a href="https://github.com/melon2401">Avantika Menon</a></span><span>Not a security product. Report suspected phishing to your email provider or IT team.</span></footer></div>
+
+<script src="src/model.js"></script>
+<script src="src/score.js"></script>
+<script>
+(function(){
+  const $ = (id) => document.getElementById(id);
+  const status = $("status");
+  let ready = false;
+
+  async function loadJson(path){ const r = await fetch(path); if(!r.ok) throw new Error(path); return r.json(); }
+  Promise.all([
+    loadJson("assets/reputation.json").then(d => HooklineScorer.loadReputation(d)),
+    loadJson("assets/domain-model.json").then(d => HooklineModel.loadModel(d)),
+    loadJson("assets/public-suffixes.json").then(d => HooklineModel.loadSuffixes(d))
+  ]).then(() => { ready = HooklineModel.isReady(); status.textContent = ready ? "Model loaded. Everything runs on this page." : "The model didn’t load, so only the rules are active."; })
+    .catch(() => { status.textContent = "Some data didn’t load, so results may be less accurate. Try refreshing."; });
+
+  function normalise(raw){
+    let s = String(raw || "").trim().replace(/^<|>$/g, "");
+    if (!s) return null;
+    // Undo common defanging: hxxp, [.], (.)
+    s = s.replace(/^hxxp/i, "http").replace(/\[\.\]|\(\.\)|\{\.\}/g, ".");
+    if (!/^[a-z][a-z0-9+.-]*:/i.test(s)) s = "https://" + s;
+    return s;
+  }
+  function esc(t){ return String(t).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[c])); }
+
+  function analyse(raw){
+    const input = normalise(raw);
+    if (!input) return null;
+    const r = HooklineScorer.scoreUrl(input);
+    let host = null, url = null;
+    try { url = new URL(input); host = url.hostname.toLowerCase(); } catch {}
+    const isIp = host && /^\d{1,3}(\.\d{1,3}){3}$/.test(host);
+    const reg = host && !isIp && HooklineModel.isReady() ? HooklineModel.registrableDomain(host) : null;
+    const m = reg && HooklineModel.isReady() ? HooklineModel.assess(host) : null;
+    return { r, url, host, reg, m, isIp };
+  }
+
+  function renderParts(a){
+    const el = $("parts"), note = $("partsNote");
+    if (!a.url){ el.textContent = a.r.url; note.textContent = "This isn’t a valid web address."; return; }
+    const u = a.url, host = a.host;
+    let hostHtml;
+    if (a.reg && host.endsWith(a.reg)){
+      const sub = host.slice(0, host.length - a.reg.length);
+      hostHtml = (sub ? `<span class="sub">${esc(sub)}</span>` : "") + `<span class="reg">${esc(a.reg)}</span>`;
+    } else hostHtml = `<span class="reg">${esc(host)}</span>`;
+    const cred = (u.username || u.password) ? `<span class="p">${esc(u.username)}${u.password ? ":" + esc(u.password) : ""}@</span>` : "";
+    const rest = (u.port ? ":" + u.port : "") + u.pathname + u.search;
+    el.innerHTML = `<span class="p">${esc(u.protocol)}//</span>${cred}${hostHtml}<span class="path">${esc(rest)}</span>`;
+    if (cred) note.textContent = `Everything before the @ is ignored by your browser. This link really opens ${a.reg || host}.`;
+    else if (a.isIp) note.textContent = "This link points at a raw IP address, not a named website.";
+    else if (a.reg && host !== a.reg && host !== "www." + a.reg) note.textContent = `Only the highlighted part decides who owns the site. “${host.slice(0, host.length - a.reg.length - 1)}” is just a label the owner of ${a.reg} chose.`;
+    else if (a.reg) note.textContent = `The site is owned by whoever registered ${a.reg}.`;
+    else note.textContent = "";
+  }
+
+  function renderOne(raw){
+    const a = analyse(raw);
+    if (!a) return;
+    const { r } = a;
+    const res = $("result"), v = $("verdict");
+    v.className = "verdict " + r.level;
+    const colour = { low: "var(--green)", medium: "var(--amber)", high: "var(--coral)" }[r.level];
+    const arc = $("arc"); arc.style.color = colour; arc.style.transition = "stroke-dasharray .7s cubic-bezier(.2,.8,.2,1)";
+    arc.setAttribute("stroke-dasharray", "0 314");
+    requestAnimationFrame(() => requestAnimationFrame(() => arc.setAttribute("stroke-dasharray", `${(r.score/100)*314} 314`)));
+    let n = 0; const target = r.score, num = $("scoreNum"); const step = () => { n = Math.min(target, n + Math.max(1, Math.ceil(target/18))); num.textContent = n; if (n < target) requestAnimationFrame(step); }; num.textContent = 0; if (target) requestAnimationFrame(step);
+    $("level").textContent = { low: "Low risk", medium: "Medium risk", high: "High risk" }[r.level];
+    $("vtitle").textContent = { low: "Few warning signs in this address.", medium: "This link deserves a closer look.", high: "Don’t click this unless you’re sure." }[r.level];
+    $("vsub").textContent = { low: "Still check the sender. Hookline can’t see the page itself.", medium: "Check who sent it and whether the site name is exactly the one you expect.", high: "Several strong signals match known phishing patterns. Go to the site by typing its address yourself." }[r.level];
+    renderParts(a);
+    const box = $("modelBox");
+    if (a.m){
+      box.hidden = false;
+      // Map raw logit to a 0–100% position with the two thresholds marked.
+      const lo = -4, hi = 5, pos = s => Math.max(2, Math.min(98, ((s - lo) / (hi - lo)) * 100));
+      const t = window.__thr;
+      if (t){ $("tMed").style.left = pos(t.medium) + "%"; $("tHigh").style.left = pos(t.high) + "%"; }
+      $("dot").style.left = "2%"; requestAnimationFrame(() => requestAnimationFrame(() => $("dot").style.left = pos(a.m.score) + "%"));
+    } else box.hidden = true;
+    const ul = $("reasons"); ul.innerHTML = "";
+    const reasons = r.reasons.length ? r.reasons : ["Hookline found no warning signs in this URL."];
+    for (const text of reasons){ const li = document.createElement("li"); if (r.level === "low") li.className = "ok"; li.innerHTML = `<i></i><span>${esc(text)}</span>`; ul.appendChild(li); }
+    res.classList.remove("show"); void res.offsetWidth; res.classList.add("show");
+    $("batchOut").innerHTML = "";
+  }
+
+  function renderBatch(text){
+    const lines = text.split(/\s*\n\s*/).map(s => s.trim()).filter(Boolean).slice(0, 200);
+    if (!lines.length) return;
+    $("result").classList.remove("show");
+    const rows = lines.map(l => { const a = analyse(l); return a ? `<tr><td class="u">${esc(l)}</td><td><span class="pill ${a.r.level}">${a.r.level}</span></td><td>${a.r.score}</td><td>${esc(a.r.reasons[0] || "No warning signs found.")}</td></tr>` : ""; }).join("");
+    const counts = lines.map(l => analyse(l)).filter(Boolean).reduce((c, a) => (c[a.r.level]++, c), { low: 0, medium: 0, high: 0 });
+    $("batchOut").innerHTML = `<div class="status">${lines.length} links · ${counts.high} high · ${counts.medium} medium · ${counts.low} low</div><table class="bt"><thead><tr><th>Link</th><th>Risk</th><th>Score</th><th>Main reason</th></tr></thead><tbody>${rows}</tbody></table>`;
+  }
+
+  fetch("assets/domain-model.json").then(r => r.json()).then(d => { window.__thr = d.thresholds; }).catch(() => {});
+
+  $("oneForm").addEventListener("submit", e => { e.preventDefault(); renderOne($("urlInput").value); });
+  $("batchForm").addEventListener("submit", e => { e.preventDefault(); renderBatch($("batchInput").value); });
+  document.querySelectorAll(".chip").forEach(c => c.addEventListener("click", () => {
+    setMode("one"); $("urlInput").value = c.dataset.url; renderOne(c.dataset.url);
+  }));
+  function setMode(mode){
+    document.querySelectorAll(".tab").forEach(t => t.setAttribute("aria-selected", String(t.dataset.mode === mode)));
+    $("oneForm").hidden = mode !== "one"; $("batchForm").hidden = mode !== "batch";
+    if (mode === "batch"){ $("result").classList.remove("show"); }
+  }
+  document.querySelectorAll(".tab").forEach(t => t.addEventListener("click", () => setMode(t.dataset.mode)));
+  const q = new URLSearchParams(location.search).get("url");
+  if (q) { $("urlInput").value = q; const wait = setInterval(() => { if (HooklineModel.isReady()) { clearInterval(wait); renderOne(q); } }, 100); setTimeout(() => clearInterval(wait), 5000); }
+})();
+</script>
+</body>
+</html>
