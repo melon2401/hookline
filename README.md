@@ -2,6 +2,8 @@
 
 Hookline is a local-first Chrome extension that adds quiet, inline warnings to links that deserve a second look.
 
+**[Try it in your browser →](https://melon2401.github.io/hookline/)** Paste any link and see its risk score, the part of the address that really matters, and why. The model runs entirely on the page.
+
 ## Install locally
 
 1. Open `chrome://extensions`.
