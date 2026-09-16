@@ -1,34 +1,31 @@
 #!/usr/bin/env node
 "use strict";
-// Compares Hookline's rules-only scorer with rules + trained domain model on the
-// time-held-out test split written by ml/train.py. Scores URL strings only; never
-// visits them. The reputation Bloom filter is NOT loaded: it was built from the
-// same feed snapshot and would leak test answers.
-const fs = require("node:fs");
-const path = require("node:path");
-const { scoreUrl } = require("../src/score.js");
-const Model = require("../src/model.js");
-
-const root = path.join(__dirname, "..");
-const split = JSON.parse(fs.readFileSync(path.join(root, ".benchmark/test-split.json"), "utf8"));
-
-function evaluate(label) {
-  const c = { tp: 0, fn: 0, fp: 0, tn: 0, highTp: 0, highFp: 0 };
-  for (const { domain, label: y } of split) {
-    const level = scoreUrl(`https://${domain}/`).level;
-    const flagged = level !== "low";
-    if (y === 1) { flagged ? c.tp++ : c.fn++; if (level === "high") c.highTp++; }
-    else { flagged ? c.fp++ : c.tn++; if (level === "high") c.highFp++; }
+// Runs whole-extension verdicts over the held-out links (all first reported after the
+// tested model stopped learning). The already-reported list is left off: it would know the answers.
+// usage: node scripts/compare-model.js test-links.jsonl [model.json] [old-hookline-dir]
+const fs = require("node:fs"), path = require("node:path");
+const [, , file, modelFile = path.join(__dirname, "../assets/link-model.json"), old] = process.argv;
+const F = require("../src/features.js"), M = require("../src/model.js"), L = require("../src/lists.js"), S = require("../src/score.js");
+const asset = (n) => fs.readFileSync(path.join(__dirname, "../assets", n));
+F.load(JSON.parse(asset("sites.json"))); L.loadPopular(asset("popular.bin")); M.load(JSON.parse(fs.readFileSync(modelFile)));
+const rows = fs.readFileSync(file, "utf8").trim().split("\n").map(JSON.parse);
+function run(name, verdict) {
+  const g = {}, t0 = process.hrtime.bigint();
+  for (const r of rows) {
+    const l = verdict(r.u);
+    for (const k of [r.y ? "phishing, all" : "ordinary, all", `${r.y ? "phishing" : "ordinary"}, ${r.platform ? "free hosting" : "own domain"}`, !r.y && r.held ? "ordinary, unseen sources" : ""]) {
+      if (!k) continue; const c = (g[k] ||= { n: 0, flagged: 0, high: 0 }); c.n++; if (l !== "low") c.flagged++; if (l === "high") c.high++;
+    }
   }
-  const pos = c.tp + c.fn, neg = c.fp + c.tn;
-  const pct = (n, d) => `${(100 * n / d).toFixed(2)}%`;
-  console.log(`${label.padEnd(26)} recall ${pct(c.tp, pos).padStart(7)}  FPR ${pct(c.fp, neg).padStart(6)}  | high-risk recall ${pct(c.highTp, pos).padStart(7)}  high-risk FPR ${pct(c.highFp, neg)}`);
-  return c;
+  const us = Number(process.hrtime.bigint() - t0) / 1e3 / rows.length;
+  console.log(`\n${name}  (${us.toFixed(0)} µs per link)`);
+  for (const k of Object.keys(g).sort().reverse()) console.log(`  ${k.padEnd(26)} n=${String(g[k].n).padStart(6)}  flagged ${(100 * g[k].flagged / g[k].n).toFixed(2).padStart(6)}%   stopped ${(100 * g[k].high / g[k].n).toFixed(2).padStart(6)}%`);
 }
-
-const pos = split.filter((s) => s.label === 1).length;
-console.log(`Held-out test: ${pos} phishing domains first reported from Oct 2026, ${split.length - pos} benign domains\n`);
-evaluate("Rules only (v0.2)");
-Model.loadModel(JSON.parse(fs.readFileSync(path.join(root, "assets/domain-model.json"), "utf8")));
-Model.loadSuffixes(JSON.parse(fs.readFileSync(path.join(root, "assets/public-suffixes.json"), "utf8")));
-evaluate("Rules + trained model (v0.3)");
+if (old) {
+  const save = [globalThis.HooklineScorer, globalThis.HooklineModel];
+  const OM = require(path.resolve(old, "src/model.js")), OS = require(path.resolve(old, "src/score.js"));
+  const oa = (n) => JSON.parse(fs.readFileSync(path.resolve(old, "assets", n)));
+  OM.loadModel(oa("domain-model.json")); OM.loadSuffixes(oa("public-suffixes.json")); globalThis.HooklineModel = OM;
+  run("Before (v0.3)", (u) => OS.scoreUrl(u).level); [globalThis.HooklineScorer, globalThis.HooklineModel] = save;
+}
+run("Now (v1.0)", (u) => S.scoreUrl(u).level);
