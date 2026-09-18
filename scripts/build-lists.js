@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 "use strict";
-// Builds assets/popular.bin and assets/reported.bin. Reads lists only; never opens a link.
-// usage: node scripts/build-lists.js --top top-1m.csv --reported links.txt
+// Builds the lists in assets/. Reads lists only; never opens a link.
+// usage: node scripts/build-lists.js --top top-1m.csv --reported links.txt --common pieces.txt --feed openphish.json
 const fs = require("node:fs"), path = require("node:path");
 const F = require("../src/features.js"), L = require("../src/lists.js");
 const arg = (n) => process.argv[process.argv.indexOf(`--${n}`) + 1];
@@ -13,4 +13,15 @@ L.loadPopular(fs.readFileSync(asset("popular.bin")));
 const keys = new Set();
 for (const u of fs.readFileSync(arg("reported"), "utf8").split("\n")) { try { L.keysFor(u).forEach((k) => keys.add(k)); } catch { /* skip */ } }
 fs.writeFileSync(asset("reported.bin"), L.pack([L.build([...keys], 24, 16)]));
+if (process.argv.includes("--common")) {
+  const pieces = fs.readFileSync(arg("common"), "utf8").split("\n").filter(Boolean);
+  fs.writeFileSync(asset("common.bin"), L.pack([L.build(pieces, 16, 11)]));
+}
+if (process.argv.includes("--feed")) { // names reported in the last 30 days, so campaign matching works from the first minute
+  const feed = Object.entries(JSON.parse(fs.readFileSync(arg("feed"), "utf8"))), last = feed.reduce((m, [, d]) => (d > m ? d : m), "").slice(0, 10);
+  const from = new Date(Date.parse(last) - 30 * 864e5).toISOString().slice(0, 10), days = {};
+  const taken = new Set();
+  for (const [u, d] of feed) { if (d < from) continue; let n = ""; try { n = L.nameOf(u).split("|")[0]; } catch { /* skip */ } if (n && !taken.has(n)) { taken.add(n); (days[d.slice(0, 10)] ||= []).push(n); } }
+  fs.writeFileSync(asset("recent.json"), JSON.stringify(days));
+}
 console.log(keys.size, "reported keys;", fs.statSync(asset("popular.bin")).size, fs.statSync(asset("reported.bin")).size, "bytes");
