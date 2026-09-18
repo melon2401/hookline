@@ -1,72 +1,44 @@
 # Hookline
 
-Hookline is a local-first Chrome extension that adds quiet, inline warnings to links that deserve a second look.
+A Chrome extension that marks links that look like phishing and says nothing about the rest.
 
-**[Try it in your browser →](https://melon2401.github.io/hookline/)** Paste any link and see its risk score, the part of the address that really matters, and why. The model runs entirely on the page.
+**[Try it in your browser](https://melon2401.github.io/hookline/)**
 
-## Install locally
-
-1. Open `chrome://extensions`.
-2. Turn on **Developer mode**.
-3. Choose **Load unpacked** and select this `hookline` folder.
-4. For the local demo, open Hookline's extension details and enable **Allow access to file URLs**.
-5. Open `demo/index.html`.
-
-The demo uses only reserved `.test` and TEST-NET documentation destinations. It does not require or link to a live phishing website. Hover the fixtures to inspect Hookline's cards; do not choose **Open anyway**.
+- **Nothing** on links that look fine.
+- **A lemon** on links worth a second look. Point at it to see why.
+- **A tomato** on links that look like phishing. Clicking one holds the link until you decide.
 
 ## Results
 
-On phishing domains first reported **after** the model was trained (Oct–Dec 2026), the
-trained domain classifier lifts Hookline from catching **4%** of new phishing domains to
-**55%**, with **34%** marked high-risk at a **0.13%** high-risk false-positive rate.
-Method, leakage controls and limits: [docs/MODEL-2026-12-18.md](docs/MODEL-2026-12-18.md).
+Tested on 33,417 phishing links from sites first reported after the tested model stopped learning, and 42,948 ordinary links:
 
-## How it works
+| | Phishing caught | Phishing stopped | Ordinary links flagged |
+|---|---:|---:|---:|
+| Before (v0.3) | 36% | 3% | 0.7% |
+| Now (v1.0) | **83%** | **61%** | 0.8% |
 
-```text
-link on page ─► URL rules (HTTPS, IPs, @, punycode, shorteners, TLDs, keywords)
-              ├► reputation Bloom filter (exact known phishing URLs, 512 KiB)
-              └► trained domain model (char n-grams → logistic regression, 350 KB)
-                         │
-                         ▼
-             low / medium / high  ─► inline card, high-risk clicks held
-```
+It still misses about 17 in 100, so no mark doesn't mean a link is safe. [Method and limits](docs/MODEL.md)
 
-Everything runs in the browser. No URL is sent anywhere.
+## Install
 
-## Current behavior
+1. Download this repository and unzip it.
+2. Open `chrome://extensions` and turn on **Developer mode**.
+3. Choose **Load unpacked** and pick the folder.
 
-- Scores HTTP(S) links locally; no browsing data leaves the browser.
-- Checks exact destinations against a compact, locally bundled filter built from verified PhishTank URLs.
-- Leaves ordinary low-risk links visually untouched, but shows a green assessment card when the user hovers or focuses them.
-- Underlines medium/high-risk links and shows a compact, color-coded Hookline card on hover or keyboard focus.
-- Prevents high-risk navigation until the user chooses **Open anyway**.
-- Stores the on/off toggle and trusted websites in `chrome.storage.local`.
+## Privacy
 
-The scorer is intentionally heuristic and must not be presented as a guarantee that a link is safe or malicious.
+Links are checked on your computer and never sent anywhere. Twice a day Hookline downloads a public list of newly reported phishing links.
 
-The bundled reputation snapshot catches threats known when the snapshot was built. It requires regular rebuilding to remain current and does not replace evaluation against later, unseen phishing data.
+## Code
 
-## Test
+| | |
+|---|---|
+| `src/features.js` | Turns a link into features. Training runs this same file. |
+| `src/model.js`, `src/lists.js`, `src/score.js` | Model, compact site lists, final answer and reasons |
+| `src/background.js`, `src/content.js` | One shared checker, and the marks and notes on the page |
+| `ml/` | Data collection and training |
+| `art/` | Draws the halftone fruit and paper |
 
-```sh
-npm test          # scorer, model parity with Python, public-suffix handling
-npm run compare   # rules vs rules + model on the held-out test split
-```
+`npm test` runs the tests. `npm run site` copies the extension's code and model into the website.
 
-## Retrain the model
-
-See [docs/MODEL-2026-12-18.md](docs/MODEL-2026-12-18.md#reproduce). Training uses
-`ml/train.py`; the extension's JavaScript port lives in `src/model.js`.
-
-## Safe dataset benchmark
-
-The benchmark scores URL strings from a verified phishing feed and a benign-domain list without visiting any destination:
-
-```sh
-npm run benchmark -- --phishing .benchmark/data/online-valid.csv --benign .benchmark/data/top-1m.csv --limit 5000
-```
-
-Add `--reputation assets/reputation.json` to evaluate the bundled known-threat layer. Do not describe that same-snapshot result as novel-threat accuracy.
-
-Never open URLs from the phishing dataset in a browser. The `.benchmark/data` directory is intentionally ignored by Git.
+Data: OpenPhish community feed (non-commercial use only), PhishTank, Tranco. Typeface: Host Grotesk (OFL).
