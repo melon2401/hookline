@@ -83,9 +83,10 @@ print("trees", bst.best_iteration, sorted(zip(bst.feature_importance("gain").rou
 
 print("validation AP", round(average_precision_score(y[val], s[val]), 5), "recall at 0.5% false alarms", round(float((s[val & phish] >= np.quantile(s[val & ~phish], .995)).mean()), 4))
 # Free-hosted sites get their own cut-offs, so a student's portfolio is not judged by the bar for a shop.
+# "look" is never shown to anyone: it only decides which opened pages deserve a closer check.
 T = {}
 for kind, m, hf, mf in (("own", ~platform, a.high_fpr, a.medium_fpr), ("shared", platform, 2 * a.high_fpr, a.shared_fpr)):
-    ok = val & ~phish & m; T[kind] = {"high": float(np.quantile(s[ok], 1 - hf)), "medium": float(np.quantile(s[ok], 1 - mf))}
+    ok = val & ~phish & m; T[kind] = {"high": float(np.quantile(s[ok], 1 - hf)), "medium": float(np.quantile(s[ok], 1 - mf)), "look": float(np.quantile(s[ok], .90))}
     print(kind, int(ok.sum()), T[kind])
 high = np.where(platform, T["shared"]["high"], T["own"]["high"]); medium = np.where(platform, T["shared"]["medium"], T["own"]["medium"])
 def at(m, t): return float((s[m] >= t[m]).mean()) if m.any() else float("nan")
@@ -103,10 +104,10 @@ for n, m in {"phishing: all": tp, "phishing: OpenPhish": tp & (src == "openphish
     "ordinary: unranked": tn & (ranked == 0) & own_dom, "ordinary: free hosting": tn & platform, "ordinary: pages.dev": tn & (suffix == "pages.dev"), "ordinary: vercel.app": tn & (suffix == "vercel.app"), "ordinary: github.io": tn & (suffix == "github.io"),
     "ordinary: free hosting, unseen": tn & platform & held}.items():
     if m.any(): rep["groups"][n] = line(n, m)
-if a.cache: np.savez(a.cache, s=s, test=test, val=val, y=y, hs=hs, ps=ps, high=high, medium=medium); 
+if a.cache: np.savez(a.cache, fd=fd, s=s, test=test, val=val, y=y, hs=hs, ps=ps, high=high, medium=medium); 
 if a.report:
     with open(a.links.replace("links.jsonl", "test-links.jsonl"), "w") as f:
-        for i in np.where(test)[0]: f.write(json.dumps({"u": rows[i]["u"], "y": int(y[i]), "s": rows[i]["s"], "platform": bool(platform[i]), "held": bool(held[i])}) + "\n")
+        for i in np.where(test)[0]: f.write(json.dumps({"u": rows[i]["u"], "d": str(fd[i]), "y": int(y[i]), "s": rows[i]["s"], "platform": bool(platform[i]), "held": bool(held[i])}) + "\n")
     Path(a.report).write_text(json.dumps(rep, indent=1, default=str) + "\n")
 if a.save:
     def node(t):
