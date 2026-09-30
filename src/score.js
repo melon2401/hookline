@@ -64,13 +64,13 @@
     if (level === "medium" && (f.brandExact || f.brandName || f.brandNear) && (p.platform || rank === 0)) level = "high";
 
     if (level !== "low") {
-      if (d.brand && (f.brandExact || f.brandName || f.brandNear || f.brandSub)) reasons.push(f.brandNear && !f.brandName && !f.brandExact ? `It’s one slip away from ${title(d.brand)}, but it isn’t their site.` : `It uses ${title(d.brand)}’s name, but it isn’t their site.`);
-      if (p.platform) reasons.push(`Anyone can make a free page on ${p.suffix}.`);
+      if (d.brand && (f.brandExact || f.brandName || f.brandNear || f.brandSub)) reasons.push(f.brandNear && !f.brandName && !f.brandExact ? `It’s one slip away from ${title(d.brand)}, but it doesn’t look like their site.` : `It uses ${title(d.brand)}’s name, but it doesn’t look like their site.`);
+      if (p.platform) reasons.push(`Anyone can make a free page on ${p.suffix}, and this one resembles recent phishing.`);
       if (f.punycode) reasons.push("Some letters are lookalikes from another alphabet.");
       if (f.digits >= 5 || f.hyphens >= 3 || (f.consonantRun >= 6 && f.nameLength > 8)) reasons.push("The name looks machine-made, not chosen.");
       if (f.hiddenDir || (f.cmsDir && f.lurePath)) reasons.push("The page is tucked in a folder where real pages rarely live.");
       if (f.lureHost + f.lurePath >= 2) reasons.push("It leans on words like login, verify or support.");
-      if (reasons.length < 2) reasons.push(rank === 0 ? "It’s not a site many people visit, and it resembles recent phishing." : "It resembles addresses used in recent phishing.");
+      if (reasons.length < 2 && !p.platform) reasons.push(rank === 0 ? "It’s not a site many people visit, and it resembles recent phishing." : "It resembles addresses used in recent phishing.");
     }
     return { level, site: p.site || url.hostname, reasons: reasons.slice(0, 3), url: url.href, value: learned ? learned.value : null };
   }
