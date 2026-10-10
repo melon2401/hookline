@@ -1,0 +1,11 @@
+"use strict";
+const test = require("node:test"), assert = require("node:assert/strict"), fs = require("node:fs"), path = require("node:path");
+const F = require("../src/features.js"), M = require("../src/model.js"), L = require("../src/lists.js"), S = require("../src/score.js"), P = require("../src/page.js");
+const asset = (n) => fs.readFileSync(path.join(__dirname, "../assets", n));
+F.load(JSON.parse(asset("sites.json"))); M.load(JSON.parse(asset("link-model.json"))); L.loadPopular(asset("popular.bin")); L.loadCommon(asset("common.bin"));
+const judge = (href, facts) => P.judge({ title: "", siteName: "", heading: "", logos: [], formHosts: [], secret: "password", ...facts }, S.scoreUrl(href));
+
+test("a page that claims a brand and wants a password is stopped", () => {
+  assert.equal(judge("https://quiet-meadow-films.com/", { title: "Netflix - Sign In", heading: "Netflix" }).level, "high");
+  assert.equal(judge("https://some-bakery.ca/wp-content/uploads/x/", { title: "Outlook Web App", heading: "Outlook" }).level, "high");
+});
