@@ -1,7 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Hookline">
-  <!-- The tilted screen opens onto the green lower curve of the keyboard. -->
-  <path d="M5 11 Q4 8 7 7 Q10 6 11 9 L20 31 C25 30 29 33 34 31 C30 35 24 36 18 36 Q15 36 14 33Z" fill="#153f34"/>
-  <!-- The hand shares the keyboard's S-shaped edge without overlapping strokes. -->
-  <path d="M20 31 C25 27 29 28 34 27 C40 26 43 22 48 22 C58 22 55 34 54 42 Q53 48 55 53 Q56 57 52 58 Q48 58 47 54 Q44 46 47 33 C42 33 38 31 34 31 C29 33 25 30 20 31Z" fill="#d95534"/>
-  <circle cx="48" cy="11" r="6" fill="#d95534"/>
-</svg>
