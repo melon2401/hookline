@@ -13,3 +13,8 @@ test("a well-known site that was broken into is caught by its page", () => {
   const link = { ...S.scoreUrl("https://some-bakery.ca/img/secure/login"), rank: 1, level: "low" };
   assert.equal(P.judge({ title: "PayPal: Log in", siteName: "", heading: "PayPal", logos: [], formHosts: [], secret: "password" }, link).level, "high");
 });
+test("real sites are left alone", () => {
+  assert.equal(judge("https://www.paypal.com/signin", { title: "Log in to your PayPal account" }), null);
+  assert.equal(judge("https://signin.ebay.ca/ws", { title: "Sign in or Register | eBay", heading: "eBay" }), null);
+  assert.equal(judge("https://maplewoodceramics.ca/account/login", { title: "Account - Maplewood Ceramics", heading: "Log in" }), null);
+});
