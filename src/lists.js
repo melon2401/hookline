@@ -40,8 +40,9 @@
     return list;
   }
 
-  let popular = [], reported = null, fresh = new Set();
+  let popular = [], reported = null, common = null, fresh = new Set(), pieces = new Map();
   const loadPopular = (buffer) => { popular = unpack(buffer); };
+  const loadCommon = (buffer) => { [common] = unpack(buffer); };
   const loadReported = (buffer) => { [reported] = unpack(buffer); };
 
   // 3 = top 10k site, 2 = top 100k, 1 = top 1M, 0 = not on the list.
@@ -66,6 +67,20 @@
     return keys;
   }
   const setFresh = (urls) => { fresh = new Set(); for (const u of urls) { try { keysFor(u).forEach((k) => fresh.add(k)); } catch { /* skip */ } } };
+  // Scammers put up the same kind of name again and again (sp5ct12-kelmuri-biz, sp5ct12-mavlori-biz…).
+  // Cut names into four-letter pieces and remember the ones this month's reports keep reusing.
+  function cut(name) { const out = new Set(); for (let i = 0; i + 4 <= name.length; i += 1) out.add(name.substr(i, 4)); return out; }
+  function setRecent(names) {
+    pieces = new Map();
+    for (const n of new Set(names)) for (const g of cut(n)) pieces.set(g, (pieces.get(g) || 0) + 1);
+  }
+  function nameOf(input) { const p = F.parseHost(new URL(input).hostname); return p.ip || !p.name ? "" : `${p.name}|${p.suffix}`; }
+  // 0 to 1: how much of this name is made of pieces that are common in recent reports and rare elsewhere.
+  function campaign(name) {
+    if (name.length < 8) return 0;
+    const own = [...cut(name)].filter((g) => !has(common, g));
+    return own.filter((g) => (pieces.get(g) || 0) >= 4).length / Math.max(6, own.length);
+  }
   function isReported(input) { return keysFor(input).some((k) => fresh.has(k) || has(reported, k)); }
-  return { build, has, pack, unpack, loadPopular, loadReported, tier, linkKey, keysFor, setFresh, isReported };
+  return { build, has, pack, unpack, loadPopular, loadReported, loadCommon, setRecent, nameOf, campaign, tier, linkKey, keysFor, setFresh, isReported };
 });
