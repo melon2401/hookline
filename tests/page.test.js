@@ -19,3 +19,4 @@ test("real sites are left alone", () => {
   assert.equal(judge("https://maplewoodceramics.ca/account/login", { title: "Account - Maplewood Ceramics", heading: "Log in" }), null);
 });
 test("a 'sign in with Google' button is not a claim to be Google", () => assert.equal(judge("https://maplewoodceramics.ca/login", { title: "Log in - Maplewood Ceramics", heading: "Sign in with Google" }), null));
+test("tools about a brand are not the brand", () => assert.equal(judge("https://tidy-captions.io/login", { title: "Captions for Instagram - Log in", heading: "Instagram captions" }), null));
