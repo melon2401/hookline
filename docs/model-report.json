@@ -11,7 +11,7 @@
   "medium_fpr": 0.005,
   "shared_fpr": 0.015,
   "save": "/home/claude/data/model-tested.json",
-  "report": "docs/model-report-v2.json",
+  "report": "docs/model-report.json",
   "cache": null
  },
  "groups": {
