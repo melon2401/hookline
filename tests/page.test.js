@@ -20,3 +20,7 @@ test("real sites are left alone", () => {
 });
 test("a 'sign in with Google' button is not a claim to be Google", () => assert.equal(judge("https://maplewoodceramics.ca/login", { title: "Log in - Maplewood Ceramics", heading: "Sign in with Google" }), null));
 test("tools about a brand are not the brand", () => assert.equal(judge("https://tidy-captions.io/login", { title: "Captions for Instagram - Log in", heading: "Instagram captions" }), null));
+test("a doubtful address that wants a password gets a yellow card, not a red one", () => {
+  const link = { ...S.scoreUrl("https://maplewoodceramics.ca/login"), level: "medium", reasons: [] };
+  assert.equal(P.judge({ title: "Log in", siteName: "", heading: "", logos: [], formHosts: [], secret: "password" }, link).level, "medium");
+});
