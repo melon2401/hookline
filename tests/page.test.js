@@ -24,3 +24,7 @@ test("a doubtful address that wants a password gets a yellow card, not a red one
   const link = { ...S.scoreUrl("https://maplewoodceramics.ca/login"), level: "medium", reasons: [] };
   assert.equal(P.judge({ title: "Log in", siteName: "", heading: "", logos: [], formHosts: [], secret: "password" }, link).level, "medium");
 });
+test("a contact form is fine, a mailed password is not", () => {
+  assert.equal(judge("https://maplewoodceramics.ca/contact", { formHosts: ["formspree.io"], secret: null }), null);
+  assert.equal(judge("https://maplewoodceramics.ca/portal", { formHosts: ["formspree.io"] }).level, "high");
+});
