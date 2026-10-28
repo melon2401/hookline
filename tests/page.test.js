@@ -9,3 +9,7 @@ test("a page that claims a brand and wants a password is stopped", () => {
   assert.equal(judge("https://quiet-meadow-films.com/", { title: "Netflix - Sign In", heading: "Netflix" }).level, "high");
   assert.equal(judge("https://some-bakery.ca/wp-content/uploads/x/", { title: "Outlook Web App", heading: "Outlook" }).level, "high");
 });
+test("a well-known site that was broken into is caught by its page", () => {
+  const link = { ...S.scoreUrl("https://some-bakery.ca/img/secure/login"), rank: 1, level: "low" };
+  assert.equal(P.judge({ title: "PayPal: Log in", siteName: "", heading: "PayPal", logos: [], formHosts: [], secret: "password" }, link).level, "high");
+});
