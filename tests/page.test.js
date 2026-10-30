@@ -18,3 +18,4 @@ test("real sites are left alone", () => {
   assert.equal(judge("https://signin.ebay.ca/ws", { title: "Sign in or Register | eBay", heading: "eBay" }), null);
   assert.equal(judge("https://maplewoodceramics.ca/account/login", { title: "Account - Maplewood Ceramics", heading: "Log in" }), null);
 });
+test("a 'sign in with Google' button is not a claim to be Google", () => assert.equal(judge("https://maplewoodceramics.ca/login", { title: "Log in - Maplewood Ceramics", heading: "Sign in with Google" }), null));
