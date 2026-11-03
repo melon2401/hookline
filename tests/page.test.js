@@ -28,3 +28,8 @@ test("a contact form is fine, a mailed password is not", () => {
   assert.equal(judge("https://maplewoodceramics.ca/contact", { formHosts: ["formspree.io"], secret: null }), null);
   assert.equal(judge("https://maplewoodceramics.ca/portal", { formHosts: ["formspree.io"] }).level, "high");
 });
+test("names built like this month's scams are marked, and only then", () => {
+  const u = "https://sp5ct12-tormazi-biz.pages.dev/"; L.setRecent([]); const before = S.scoreUrl(u).level;
+  L.setRecent(["sp5ct12-kelmuri-biz", "sp5ct12-mavlori-biz", "sp5ct12-dormazi-biz", "sp5ct12-dormelo-biz-aom", "sp5ct12-tormelo-biz", "sp5ct12-vormazi-biz", "sp5ct12-lormazi-biz", "sp5ct12-tormavi-biz"]);
+  assert.equal(S.scoreUrl(u).level, "high", before); assert.equal(S.scoreUrl("https://amir-builds.vercel.app/").level, "low"); L.setRecent([]);
+});
