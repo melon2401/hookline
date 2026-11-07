@@ -5,11 +5,11 @@ body{position:relative;width:320px;overflow:hidden;font:500 14px/1.4 HL,"Helveti
 body[data-level=medium]{color:#2b1600;background:#ffcb1f url("../assets/ui/yellow.webp") 0 0/240px}
 body[data-level=high]{color:#fff;background:#c8201c url("../assets/ui/red.webp") 0 0/240px}
 body[data-level=off]{color:#33352f;background:#d9d9cf}
-body[data-level=off] .fruit{filter:grayscale(1);opacity:.5}
+body[data-level=off] .signal{filter:grayscale(1);opacity:.5}
 main{position:relative;padding:18px 18px 14px}
-.fruit{position:absolute;right:-34px;top:-30px;width:168px;height:168px}
-.site{min-height:20px;padding-right:112px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-h1{margin:3px 0 0;padding-right:104px;min-height:87px;font:600 31px/.94 HL,"Helvetica Neue",Arial,sans-serif;letter-spacing:-.05em}
+.signal{position:absolute;right:14px;top:12px;height:128px;width:auto}
+.site{min-height:20px;padding-right:76px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+h1{margin:3px 0 0;padding-right:70px;min-height:100px;font:600 31px/.94 HL,"Helvetica Neue",Arial,sans-serif;letter-spacing:-.05em}
 ul{list-style:none;padding:0}
 li{padding:9px 0;border-top:1px solid color-mix(in srgb,currentColor 35%,transparent)}
 li:last-child{margin-bottom:8px}
