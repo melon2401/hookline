@@ -54,15 +54,15 @@
   /* ---- the note ---- */
   const CSS = `
     *{box-sizing:border-box;margin:0}
-    .c{position:fixed;width:min(304px,calc(100vw - 24px));padding:15px 16px 14px;border-radius:5px;overflow:hidden;pointer-events:auto;
+    .c{position:fixed;min-height:126px;width:min(304px,calc(100vw - 24px));padding:15px 16px 14px;border-radius:5px;overflow:hidden;pointer-events:auto;
       font:500 14px/1.36 HL,"Helvetica Neue",Arial,sans-serif;letter-spacing:-.012em;text-align:left;color:#2b1600;background:#ffcb1f url("${asset("yellow.webp")}") 0 0/240px;
       box-shadow:0 1px 1px rgba(30,10,0,.25),0 10px 28px rgba(30,10,0,.26);animation:in .16s ease-out}
     .c.high{color:#fff;background:#c8201c url("${asset("red.webp")}") 0 0/240px}
     @keyframes in{from{opacity:0;transform:translateY(4px)}}
-    img{position:absolute;right:-26px;top:-24px;width:112px;height:112px;pointer-events:none}
-    h2{font:600 22px/1 HL,"Helvetica Neue",Arial,sans-serif;letter-spacing:-.045em;padding-right:76px;text-wrap:balance}
-    .to{margin:9px 74px 0 0;font-weight:700;overflow-wrap:anywhere}
-    p{margin-top:9px} .to+p{margin-top:3px}
+    img{position:absolute;right:12px;top:11px;height:104px;width:auto;pointer-events:none}
+    h2{font:600 22px/1 HL,"Helvetica Neue",Arial,sans-serif;letter-spacing:-.045em;padding-right:58px;text-wrap:balance}
+    .to{margin:9px 58px 0 0;font-weight:700;overflow-wrap:anywhere}
+    p{margin-top:9px} .to+p{margin-top:3px;padding-right:58px}
     .b{display:flex;align-items:center;gap:6px;margin-top:13px}
     button{font:600 13.5px/1 HL,"Helvetica Neue",Arial,sans-serif;letter-spacing:-.015em;border:0;border-radius:4px;padding:10px 13px;cursor:pointer;color:inherit;background:none}
     .back{background:#fff;color:#8c0f12} .go{text-decoration:underline;text-underline-offset:3px;text-decoration-thickness:1px}
@@ -85,8 +85,8 @@
     make(); hide();
     anchor = at;
     card = el("section", `c ${v.level}`);
-    const img = el("img"); img.src = asset(v.level === "high" ? "tomato.webp" : "lemon.webp"); img.alt = "";
-    card.append(img, el("h2", "", page ? "This page looks like phishing" : v.level === "high" ? "This looks like phishing" : "Look twice at this one"), el("div", "to", v.site));
+    const img = el("img"); img.src = asset(v.level === "high" ? "signal-red.webp" : "signal-yellow.webp"); img.alt = "";
+    card.append(img, el("h2", "", v.level === "medium" ? (page ? "Look twice before you type" : "Look twice at this one") : page ? "This page looks like phishing" : "This looks like phishing"), el("div", "to", v.site));
     v.reasons.slice(0, held || page ? 2 : 1).forEach((r) => card.append(el("p", "", r)));
     if (held || page) {
       card.setAttribute("role", "alertdialog"); card.setAttribute("aria-label", "Hookline stopped a risky link");
@@ -137,18 +137,40 @@
   addEventListener("click", hold, true); addEventListener("auxclick", hold, true);
 
   /* ---- start ---- */
-  async function checkPage() {
-    if (window !== top || !/^https?:$/.test(location.protocol)) return;
-    const [v] = (await ask({ type: "judge", links: [{ href: location.href, text: "" }] })) || [];
-    if (!v) return;
-    // A page only interrupts you if it is high risk, or doubtful and asking for a password.
-    if (v.level === "high" || (v.level === "medium" && document.querySelector('input[type="password"]'))) show({ ...v, level: "high" }, { page: true });
+  const seen = (n) => { const r = n.getBoundingClientRect(); return r.width > 40 && r.height > 10 && getComputedStyle(n).visibility !== "hidden"; };
+  const CARD = /cc-number|card.?(?:num|no)|cardnumber|ccnum|\bcvv?\b/i, SEED = /(?:seed|recovery|secret|mnemonic).{0,12}phrase|(?:12|24).word/i;
+  // What the page says it is and what it asks for. Never what you type.
+  function summary() {
+    const fields = [...document.querySelectorAll("input,textarea")].filter(seen);
+    const label = (n) => [n.name, n.id, n.placeholder, n.autocomplete, n.getAttribute("aria-label")].join(" ");
+    const pass = fields.find((n) => n.type === "password"), pay = fields.find((n) => CARD.test(label(n)));
+    const seed = fields.find((n) => SEED.test(label(n))) || (fields.filter((n) => n.type !== "password").length >= 12 && SEED.test(document.body.innerText.slice(0, 4000)));
+    const secret = seed ? "seed" : pay ? "card" : pass ? "password" : null;
+    if (!secret) return null;
+    const host = (u) => { try { return new URL(u, location.href).hostname; } catch { return ""; } };
+    return {
+      secret, title: document.title.slice(0, 200), siteName: document.querySelector('meta[property="og:site_name"]')?.content?.slice(0, 80) || "",
+      heading: [...document.querySelectorAll("h1,h2")].filter(seen).slice(0, 3).map((n) => n.textContent.trim().slice(0, 80)).join(" | "),
+      logos: [...document.querySelectorAll("img")].filter((n) => seen(n) && /logo/i.test(`${n.alt} ${n.className} ${n.id} ${n.src}`)).slice(0, 6).map((n) => ({ alt: n.alt.slice(0, 80), host: host(n.src) })),
+      formHosts: [...document.querySelectorAll("form[action]")].map((f) => host(f.getAttribute("action"))).filter((h) => h && h !== location.hostname).slice(0, 5)
+    };
   }
+  let warned = "", lastAsk = "";
+  async function checkPage() {
+    if (window !== top || !enabled || !/^https?:$/.test(location.protocol) || warned === location.href) return;
+    const facts = summary(), sign = location.href + JSON.stringify(facts);
+    if (sign === lastAsk) return;
+    lastAsk = sign;
+    const v = await ask({ type: "page", href: location.href, facts });
+    if (v && v.level !== "low" && warned !== location.href) { warned = location.href; show(v, { page: true }); }
+  }
+  // Many fake logins draw their form late, so look again, and once more as you are about to type a secret.
+  document.addEventListener("focusin", (e) => { const t = e.composedPath()[0]; if (t instanceof HTMLInputElement || t instanceof HTMLTextAreaElement) checkPage(); }, true);
   function apply(on) {
     enabled = on;
     if (on) look(document); else { hide(); document.querySelectorAll("a[data-hookline]").forEach((a) => delete a.dataset.hookline); count(); }
   }
-  chrome.storage.local.get({ enabled: true }, (s) => { apply(s.enabled); if (s.enabled) checkPage(); });
+  chrome.storage.local.get({ enabled: true }, (s) => { apply(s.enabled); if (s.enabled) { checkPage(); setTimeout(checkPage, 1500); setTimeout(checkPage, 4000); } });
   chrome.storage.onChanged.addListener((c, area) => {
     if (area === "session" && c.allowed || area === "local" && c.trustedSites) { verdicts.clear(); hide(); look(document); }
     if (area === "local" && c.enabled) apply(c.enabled.newValue ?? true);
