@@ -36,7 +36,7 @@
     if (!model) return null;
     const value = score(d);
     const cut = model.thresholds[d.parts.platform ? "shared" : "own"];
-    return { value, level: value >= cut.high ? "high" : value >= cut.medium ? "medium" : "low" };
+    return { value, look: value >= (cut.look ?? Infinity), level: value >= cut.high ? "high" : value >= cut.medium ? "medium" : "low" };
   }
   return { load, score, assess, isReady: () => Boolean(model) };
 });
