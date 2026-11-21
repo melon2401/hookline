@@ -2,7 +2,7 @@
 importScripts("features.js", "model.js", "lists.js", "score.js", "page.js");
 const file = (name) => fetch(chrome.runtime.getURL(`assets/${name}`));
 const FEED = "https://raw.githubusercontent.com/openphish/public_feed/refs/heads/main/feed.txt";
-const DAY = 864e5;
+const DAY = 864e5, LISTED_THROUGH = "2026-12-23"; // last full day inside assets/listed.bin
 let shipped = {}; // names reported in the month before this version was released
 
 // Exact links to block, and the name patterns this month's scams share.
@@ -14,12 +14,12 @@ function learn(feed) {
 }
 
 const ready = (async () => {
-  const [sites, model, popular, reported, common, recent, { feed = {} }] = await Promise.all([
+  const [sites, model, popular, reported, common, listed, recent, { feed = {}, scams = {} }] = await Promise.all([
     file("sites.json").then((r) => r.json()), file("link-model.json").then((r) => r.json()),
     file("popular.bin").then((r) => r.arrayBuffer()), file("reported.bin").then((r) => r.arrayBuffer()),
-    file("common.bin").then((r) => r.arrayBuffer()), file("recent.json").then((r) => r.json()), chrome.storage.local.get("feed")
+    file("common.bin").then((r) => r.arrayBuffer()), file("listed.bin").then((r) => r.arrayBuffer()), file("recent.json").then((r) => r.json()), chrome.storage.local.get(["feed", "scams"])
   ]);
-  HooklineFeatures.load(sites); HooklineModel.load(model); HooklineLists.loadPopular(popular); HooklineLists.loadReported(reported); HooklineLists.loadCommon(common);
+  HooklineFeatures.load(sites); HooklineModel.load(model); HooklineLists.loadPopular(popular); HooklineLists.loadReported(reported); HooklineLists.loadCommon(common); HooklineLists.loadListed(listed); HooklineLists.setListed(Object.values(scams).flat());
   shipped = recent; learn(feed);
 })();
 
@@ -35,9 +35,26 @@ async function refresh() {
     await ready; learn(kept);
   } catch { /* offline: try again later */ }
 }
-chrome.runtime.onInstalled.addListener(() => { chrome.alarms.create("feed", { periodInMinutes: 180 }); refresh(); });
-chrome.runtime.onStartup.addListener(async () => { const { feedAt = 0 } = await chrome.storage.local.get("feedAt"); if (Date.now() - feedAt > DAY / 8) refresh(); });
-chrome.alarms.onAlarm.addListener((a) => { if (a.name === "feed") refresh(); });
+// PhishDestroy publishes what it added each day. Pick up the days since this version, one small file at a time.
+async function refreshScams() {
+  try {
+    const { scams = {} } = await chrome.storage.local.get("scams"), today = new Date().toISOString().slice(0, 10), keep = {};
+    for (let i = 0; i < 14; i += 1) {
+      const day = new Date(Date.now() - i * DAY).toISOString().slice(0, 10);
+      if (day <= LISTED_THROUGH) break;
+      if (scams[day] && i > 1) { keep[day] = scams[day]; continue; } // today and yesterday may still grow
+      const r = await fetch(`https://raw.githubusercontent.com/phishdestroy/destroylist/main/archives/changes/${day.slice(0, 7)}/${day}.json`, { cache: "no-store", credentials: "omit" });
+      if (!r.ok) { if (scams[day]) keep[day] = scams[day]; continue; }
+      const j = await r.json();
+      keep[day] = [...(j.primary_added || []), ...(j.community_added || [])].filter((n) => typeof n === "string" && !n.includes("/")).map((n) => n.toLowerCase().replace(/^www\./, "")).slice(0, 15000);
+    }
+    await chrome.storage.local.set({ scams: keep, scamsAt: today });
+    await ready; HooklineLists.setListed(Object.values(keep).flat());
+  } catch { /* offline: try again later */ }
+}
+chrome.runtime.onInstalled.addListener(() => { chrome.alarms.create("feed", { periodInMinutes: 180 }); refresh(); refreshScams(); });
+chrome.runtime.onStartup.addListener(async () => { const { feedAt = 0 } = await chrome.storage.local.get("feedAt"); if (Date.now() - feedAt > DAY / 8) { refresh(); refreshScams(); } });
+chrome.alarms.onAlarm.addListener((a) => { if (a.name === "feed") { refresh(); refreshScams(); } });
 
 const allowed = new Set(); // sites you chose to open anyway, until the browser closes
 const restored = chrome.storage.session.get("allowed").then(({ allowed: a = [] }) => a.forEach((s) => allowed.add(s)));

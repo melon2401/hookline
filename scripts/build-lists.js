@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 "use strict";
 // Builds the lists in assets/. Reads lists only; never opens a link.
-// usage: node scripts/build-lists.js --top top-1m.csv --reported links.txt --common pieces.txt --feed openphish.json
+// usage: node scripts/build-lists.js --top top-1m.csv --reported links.txt --common pieces.txt --listed scam-sites.txt --feed openphish.json
 const fs = require("node:fs"), path = require("node:path");
 const F = require("../src/features.js"), L = require("../src/lists.js");
 const arg = (n) => process.argv[process.argv.indexOf(`--${n}`) + 1];
@@ -16,6 +16,10 @@ fs.writeFileSync(asset("reported.bin"), L.pack([L.build([...keys], 24, 16)]));
 if (process.argv.includes("--common")) {
   const pieces = fs.readFileSync(arg("common"), "utf8").split("\n").filter(Boolean);
   fs.writeFileSync(asset("common.bin"), L.pack([L.build(pieces, 16, 11)]));
+}
+if (process.argv.includes("--listed")) { // well-known sites are left out: the list is only used where few people go
+  const names = fs.readFileSync(arg("listed"), "utf8").split("\n").filter((n) => { const p = n.includes(".") ? F.parseHost(n) : null; return p && !p.ip && (p.platform || L.tier(n) === 0); });
+  fs.writeFileSync(asset("listed.bin"), L.pack([L.build(names, 19, 13)])); console.log(names.length, "listed sites");
 }
 if (process.argv.includes("--feed")) { // names reported in the last 30 days, so campaign matching works from the first minute
   const feed = Object.entries(JSON.parse(fs.readFileSync(arg("feed"), "utf8"))), last = feed.reduce((m, [, d]) => (d > m ? d : m), "").slice(0, 10);
