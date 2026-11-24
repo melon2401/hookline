@@ -54,15 +54,15 @@
   /* ---- the note ---- */
   const CSS = `
     *{box-sizing:border-box;margin:0}
-    .c{position:fixed;min-height:126px;width:min(304px,calc(100vw - 24px));padding:15px 16px 14px;border-radius:5px;overflow:hidden;pointer-events:auto;
+    .c{position:fixed;width:min(304px,calc(100vw - 24px));padding:15px 16px 14px;border-radius:5px;overflow:hidden;pointer-events:auto;
       font:500 14px/1.36 HL,"Helvetica Neue",Arial,sans-serif;letter-spacing:-.012em;text-align:left;color:#2b1600;background:#ffcb1f url("${asset("yellow.webp")}") 0 0/240px;
       box-shadow:0 1px 1px rgba(30,10,0,.25),0 10px 28px rgba(30,10,0,.26);animation:in .16s ease-out}
     .c.high{color:#fff;background:#c8201c url("${asset("red.webp")}") 0 0/240px}
     @keyframes in{from{opacity:0;transform:translateY(4px)}}
-    img{position:absolute;right:12px;top:11px;height:104px;width:auto;pointer-events:none}
-    h2{font:600 22px/1 HL,"Helvetica Neue",Arial,sans-serif;letter-spacing:-.045em;padding-right:58px;text-wrap:balance}
-    .to{margin:9px 58px 0 0;font-weight:700;overflow-wrap:anywhere}
-    p{margin-top:9px} .to+p{margin-top:3px;padding-right:58px}
+    img{position:absolute;right:9px;top:10px;width:122px;height:auto;pointer-events:none}
+    h2{font:600 22px/1 HL,"Helvetica Neue",Arial,sans-serif;letter-spacing:-.045em;padding-right:122px;min-height:78px;text-wrap:balance}
+    .to{margin:9px 0 0;font-weight:700;overflow-wrap:anywhere}
+    p{margin-top:9px} .to+p{margin-top:3px}
     .b{display:flex;align-items:center;gap:6px;margin-top:13px}
     button{font:600 13.5px/1 HL,"Helvetica Neue",Arial,sans-serif;letter-spacing:-.015em;border:0;border-radius:4px;padding:10px 13px;cursor:pointer;color:inherit;background:none}
     .back{background:#fff;color:#8c0f12} .go{text-decoration:underline;text-underline-offset:3px;text-decoration-thickness:1px}
@@ -85,7 +85,7 @@
     make(); hide();
     anchor = at;
     card = el("section", `c ${v.level}`);
-    const img = el("img"); img.src = asset(v.level === "high" ? "signal-red.webp" : "signal-yellow.webp"); img.alt = "";
+    const img = el("img"); img.src = asset(v.level === "high" ? "fish-red.webp" : "fish-yellow.webp"); img.alt = "";
     card.append(img, el("h2", "", v.level === "medium" ? (page ? "Look twice before you type" : "Look twice at this one") : page ? "This page looks like phishing" : "This looks like phishing"), el("div", "to", v.site));
     v.reasons.slice(0, held || page ? 2 : 1).forEach((r) => card.append(el("p", "", r)));
     if (held || page) {
