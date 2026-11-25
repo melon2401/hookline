@@ -46,15 +46,16 @@
     const rank = Lists.tier(url.hostname);
     const d = F.describe(url.href, rank), p = d.parts, f = {};
     F.DENSE.forEach((n, i) => { f[n] = d.dense[i]; });
-    const learned = Model.assess(d);
+    // The biggest sites skip the model: its answer would never be used.
+    const known = rank === 3 && !p.platform, learned = known ? null : Model.assess(d);
     let level = learned ? learned.level : "low";
     const reasons = [];
     const raise = (to, why) => { if (ORDER[to] > ORDER[level]) level = to; reasons.push(why); };
 
-    // The address itself is a top-10k site, so the model has nothing to add.
-    if (rank === 3 && !p.platform) level = "low";
-    const copy = !p.ip && (rank === 0 || p.platform) && learned && learned.value >= -1 && Lists.campaign(p.name) >= 0.5;
+        const copy = !p.ip && (rank === 0 || p.platform) && learned && learned.value >= -1 && Lists.campaign(p.name) >= 0.5;
     if (copy) level = level === "low" ? "medium" : "high";
+    const named = Lists.isListed(p, rank);
+    if (named) level = level === "low" ? "medium" : "high";
     if (Lists.isReported(url.href)) raise("high", "People have already reported this one as phishing.");
     if (f.userinfo) raise("high", `It’s dressed up to look like ${decodeURIComponent(url.username).slice(0, 40)}, but it goes to ${p.site}.`);
     const written = writtenSite(options.text);
@@ -68,6 +69,7 @@
     if (level !== "low") {
       if (d.brand && (f.brandExact || f.brandName || f.brandNear || f.brandSub)) reasons.push(f.brandNear && !f.brandName && !f.brandExact ? `It’s one slip away from ${title(d.brand)}, but it doesn’t look like their site.` : `It uses ${title(d.brand)}’s name, but it doesn’t look like their site.`);
       if (copy) reasons.push("Its name follows the same pattern as scam sites reported this month.");
+      if (named) reasons.push("It’s on a public list of scam sites.");
       if (p.platform) reasons.push(`Anyone can make a free page on ${p.suffix}, and this one resembles recent phishing.`);
       if (f.punycode) reasons.push("Some letters are lookalikes from another alphabet.");
       if (f.digits >= 5 || f.hyphens >= 3 || (f.consonantRun >= 6 && f.nameLength > 8)) reasons.push("The name looks machine-made, not chosen.");
