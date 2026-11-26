@@ -19,9 +19,10 @@ Tested on 33,417 phishing links from sites first reported after the tested model
 |---|---:|---:|---:|
 | Before (v0.3) | 36% | 3% | 0.7% |
 | Address model | 83% | 61% | 0.8% |
-| Address model + this month’s reports (v1.1) | **87%** | **68%** | 0.8% |
+| + this month’s name patterns (v1.1) | 87% | 68% | 0.8% |
+| + public scam list (v1.2) | **89%** | **71%** | 0.8% |
 
-The page check is not part of these numbers. Hookline still misses about 13 in 100 links, so no mark doesn't mean a link is safe. [Method and limits](docs/MODEL.md)
+The page check is not part of these numbers. Hookline still misses about 11 in 100 links, so no mark doesn't mean a link is safe. [Method and limits](docs/MODEL.md)
 
 ## Install
 
@@ -31,7 +32,7 @@ The page check is not part of these numbers. Hookline still misses about 13 in 1
 
 ## Privacy
 
-Links are checked on your computer and never sent anywhere, and what you type is never read. Every three hours Hookline downloads a public list of newly reported phishing links.
+Links are checked on your computer and never sent anywhere, and what you type is never read. Every three hours Hookline downloads public lists of newly reported scams.
 
 ## Code
 
@@ -42,8 +43,8 @@ Links are checked on your computer and never sent anywhere, and what you type is
 | `src/page.js` | The check on pages that ask for something secret |
 | `src/background.js`, `src/content.js` | One shared checker, and the marks and notes on the page |
 | `ml/` | Data collection and training |
-| `art/` | Draws the halftone signal and paper |
+| `art/` | Draws the halftone fish and paper |
 
 `npm test` runs the tests. `npm run site` copies the extension's code and model into the website.
 
-Data: OpenPhish community feed (non-commercial use only), PhishTank, Tranco. Typeface: Host Grotesk (OFL).
+Data: OpenPhish community feed (non-commercial use only), PhishTank, PhishDestroy (MIT), Tranco. Typeface: Host Grotesk (OFL).

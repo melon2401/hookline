@@ -1,11 +1,12 @@
 # How Hookline judges a link
 
-Hookline reads the text of a link. It never opens it. Four things decide the answer:
+Hookline reads the text of a link. It never opens it. Five things decide the answer:
 
 1. **Reported links.** A compact list of about 56,000 links already reported as phishing, refreshed every three hours from the public OpenPhish feed.
 2. **A trained model.** Two logistic regressions, one for the address and one for the path, read short runs of letters. A gradient-boosted tree model combines their scores with the shape of the link, how popular the site is, and whether it borrows a famous name.
 3. **This month’s name patterns.** Scammers reuse the shape of a name, such as `sp5ct12-kelmuri-biz` and `sp5ct12-mavlori-biz`. If at least half of a name is made of four-letter pieces that at least four sites reported in the last 30 days share, and that are rare on ordinary sites, the link moves up one level.
-4. **A few plain rules**, such as an address hidden behind an `@`, or a link that says `paypal.com` and goes elsewhere.
+4. **A public scam list.** PhishDestroy lists about 1.2 million sites. It sometimes names real ones, so it only counts for sites outside the top million or on free hosting, where it moves the link up one level.
+5. **A few plain rules**, such as an address hidden behind an `@`, or a link that says `paypal.com` and goes elsewhere.
 
 After a page opens, `src/page.js` looks once more. It warns if the page asks for a password, card or recovery phrase while claiming to be a company whose site it isn’t, or while sending the answer to a form-mail service. It reads the title, headings and logos, never what you type.
 
@@ -27,13 +28,19 @@ The tested model learned only from links reported before October 2026, and its c
 |---|---:|---:|---:|---:|
 | Before (v0.3) | 35.90% | 3.34% | 0.70% | 0.03% |
 | Address model | 83.04% | 61.25% | 0.82% | 0.08% |
-| **+ this month’s name patterns (v1.1)** | **87.47%** | **68.14%** | 0.83% | 0.08% |
+| + this month’s name patterns (v1.1) | 87.47% | 68.14% | 0.83% | 0.08% |
+| **+ public scam list (v1.2)** | **88.72%** | **70.55%** | 0.85% | 0.08% |
 
-"Caught" means a yellow or red light. "Stopped" means a red one, where the click is held. The replay runs in date order: a link first reported on one day is judged using only names reported in the 30 days before it. The pattern rule’s cut-off was chosen on September.
+"Caught" means a yellow or red light. "Stopped" means a red one, where the click is held. The replay runs in date order: a link first reported on one day is judged using only names reported in the 30 days before it, and only list entries added before that day. The pattern rule’s cut-off was chosen on September.
 
-ROC-AUC of the model alone: 0.991. Free-hosted phishing caught: 93%. Phishing on its own domain: 73%.
+ROC-AUC of the model alone: 0.991. Free-hosted phishing caught: 93%. Phishing on its own domain: 75%.
 
-**Tried and dropped:** retraining every two weeks. Replayed over the same period, it caught 83.3% instead of 83.1%, so it wasn’t worth the moving parts.
+**Tried and dropped:**
+
+- Retraining every two weeks: 83.3% caught instead of 83.1%.
+- A neural network that reads the address letter by letter: 87.48% instead of 87.47% once name patterns were on, at about twenty times the work per link.
+- Phishing.Database, ScamSniffer, Hagezi, a scam-shop list, a crypto-scam list and a sample of newly registered domains: each added 0.04 points or less.
+
 
 ## Where it is weaker
 
