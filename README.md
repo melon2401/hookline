@@ -26,9 +26,9 @@ The page check is not part of these numbers. Hookline still misses about 11 in 1
 
 ## Install
 
-1. Download this repository and unzip it.
+1. [Download Hookline](https://melon2401.github.io/hookline/get.html) and unzip it.
 2. Open `chrome://extensions` and turn on **Developer mode**.
-3. Choose **Load unpacked** and pick the folder.
+3. Choose **Load unpacked** and pick the `hookline` folder.
 
 ## Privacy
 
