@@ -4,7 +4,7 @@ Hookline reads the text of a link. It never opens it. Five things decide the ans
 
 1. **Reported links.** A compact list of about 56,000 links already reported as phishing, refreshed every three hours from the public OpenPhish feed.
 2. **A trained model.** Two logistic regressions, one for the address and one for the path, read short runs of letters. A gradient-boosted tree model combines their scores with the shape of the link, how popular the site is, and whether it borrows a famous name.
-3. **This month’s name patterns.** Scammers reuse the shape of a name, such as `sp5ct12-kelmuri-biz` and `sp5ct12-mavlori-biz`. If at least half of a name is made of four-letter pieces that at least four sites reported in the last 30 days share, and that are rare on ordinary sites, the link moves up one level.
+3. **Recent name patterns.** Scammers reuse the shape of a name, such as `sp5ct12-kelmuri-biz` and `sp5ct12-mavlori-biz`. If at least half of a name is made of four-letter pieces that at least four sites reported in the last 30 days share, and that are rare on ordinary sites, the link moves up one level.
 4. **A public scam list.** PhishDestroy lists about 1.2 million sites. It sometimes names real ones, so it only counts for sites outside the top million or on free hosting, where it moves the link up one level.
 5. **A few plain rules**, such as an address hidden behind an `@`, or a link that says `paypal.com` and goes elsewhere.
 
@@ -50,7 +50,7 @@ ROC-AUC of the model alone: 0.991. Free-hosted phishing caught: 93%. Phishing on
 - Of the phishing the address model missed, 58% sat on free hosting, 38% on unranked domains of its own and 4% on established websites.
 - The ordinary links lean toward tech, blogs and universities, so false alarms on other parts of the web may differ.
 - Several versions were compared against this test period while the ordinary-link sources were being fixed, so treat the numbers as slightly optimistic.
-- The released model repeats the same training with data through December 24. It has no later phishing to be tested on yet. On the same ordinary links it flags 0.74% and stops 0.13%.
+- The released model repeats the same training with data through December 24, 2026. This evaluation does not cover phishing reported after that cutoff. On the same ordinary links it flags 0.74% and stops 0.13%.
 
 ## Reproduce
 
