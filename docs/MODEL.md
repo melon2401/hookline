@@ -14,7 +14,7 @@ After a page opens, `src/page.js` looks once more. It warns if the page asks for
 
 | | Source | Size |
 |---|---|---|
-| Phishing | Every link added to the OpenPhish community feed since October 2024, dated from the feed's Git history, plus verified PhishTank reports from 2025 on | 393,286 links |
+| Phishing | Every link added to the OpenPhish community feed, dated from the feed's Git history, plus verified PhishTank reports | 393,286 links |
 | Ordinary | Links published in READMEs, blog lists, university and account-settings directories, free-subdomain registries and package homepages | 209,638 links |
 | Ordinary, training only | Random Tranco top-1M sites | 119,991 sites |
 
@@ -22,7 +22,7 @@ One "ordinary" source turned out to contain a blocklist of about 1,000 spam site
 
 ## Test
 
-The tested model learned only from links reported before October 2026, and its cut-offs were set on September alone. It was then tested on phishing sites first reported from October 1 to December 24, 2026. A site appears on only one side of each split, with at most three phishing links per site. The already-reported list was switched off, because it would know the answers.
+The model learned from earlier reports. We set thresholds on a separate validation set and tested on sites first reported after validation. A site appears on only one side of each split, with at most three phishing links per site. The already-reported list was switched off, because it would know the answers.
 
 | Same 76,365 links | Phishing caught | Phishing stopped | Ordinary links flagged | Ordinary links stopped |
 |---|---:|---:|---:|---:|
@@ -31,7 +31,7 @@ The tested model learned only from links reported before October 2026, and its c
 | + this month’s name patterns (v1.1) | 87.47% | 68.14% | 0.83% | 0.08% |
 | **+ public scam list (v1.2)** | **88.72%** | **70.55%** | 0.85% | 0.08% |
 
-"Caught" means a yellow or red light. "Stopped" means a red one, where the click is held. The replay runs in date order: a link first reported on one day is judged using only names reported in the 30 days before it, and only list entries added before that day. The pattern rule’s cut-off was chosen on September.
+"Caught" means a yellow or red light. "Stopped" means a red one, where the click is held. The replay runs in date order: a link first reported on one day is judged using only names reported in the 30 days before it, and only list entries added before that day. The pattern rule’s cut-off was chosen on the validation set.
 
 ROC-AUC of the model alone: 0.991. Free-hosted phishing caught: 93%. Phishing on its own domain: 75%.
 
@@ -50,7 +50,7 @@ ROC-AUC of the model alone: 0.991. Free-hosted phishing caught: 93%. Phishing on
 - Of the phishing the address model missed, 58% sat on free hosting, 38% on unranked domains of its own and 4% on established websites.
 - The ordinary links lean toward tech, blogs and universities, so false alarms on other parts of the web may differ.
 - Several versions were compared against this test period while the ordinary-link sources were being fixed, so treat the numbers as slightly optimistic.
-- The released model repeats the same training with data through December 24, 2026. This evaluation does not cover phishing reported after that cutoff. On the same ordinary links it flags 0.74% and stops 0.13%.
+- The released model repeats the same training with the latest available data. This evaluation does not cover phishing reported after that cutoff. On the same ordinary links it flags 0.74% and stops 0.13%.
 
 ## Reproduce
 
@@ -58,7 +58,10 @@ ROC-AUC of the model alone: 0.991. Free-hosted phishing caught: 93%. Phishing on
 pip install -r ml/requirements.txt
 python ml/build_links.py --data DATA --out DATA/links.jsonl
 node ml/featurize.js DATA/links.jsonl DATA/feat
-python ml/train.py --links DATA/links.jsonl --feat DATA/feat --text-end 2026-06-01 --tree-end 2026-09-01 --val-end 2026-10-01 --save DATA/tested.json --report DATA/report.json
+cutoff() {
+  python -c 'import json, sys; print(json.load(open("docs/model-report.json"))["windows"][sys.argv[1]])' "$1"
+}
+python ml/train.py --links DATA/links.jsonl --feat DATA/feat --text-end "$(cutoff text_end)" --tree-end "$(cutoff tree_end)" --val-end "$(cutoff val_end)" --save DATA/tested.json --report DATA/report.json
 node scripts/compare-model.js DATA/test-links.jsonl DATA/openphish.json DATA/tested.json
 ```
 

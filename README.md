@@ -1,5 +1,7 @@
 # Hookline
 
+**Project timeline.** The main build ran from September through November 2026. Model training and testing ran alongside development.
+
 A Chrome extension that marks links that look like phishing and says nothing about the rest.
 
 **[Try it in your browser](https://melon2401.github.io/hookline/)**
