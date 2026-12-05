@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Practice page for Hookline</title><link rel="icon" href="img/icon-48.png">
+<style>
+@font-face{font-family:HL;src:url(assets/type.woff2) format("woff2");font-weight:300 800;font-display:swap}
+*{box-sizing:border-box;margin:0}
+body{font:500 17px/1.55 HL,"Helvetica Neue",Arial,sans-serif;letter-spacing:-.014em;color:#1c1a12;background:#f6f5ee}
+main{width:min(660px,100% - 44px);margin:0 auto;padding:44px 0 80px}
+h1{font-size:clamp(38px,7vw,58px);line-height:.95;letter-spacing:-.05em;font-weight:600;margin:26px 0 16px;text-wrap:balance}
+h2{font-size:23px;letter-spacing:-.04em;font-weight:600;margin:44px 0 6px}
+a{color:#1a55c4;text-underline-offset:3px}.back{color:inherit}
+ul{list-style:none;padding:0}li{padding:13px 0;border-top:1px solid #d6d4c6}li span{display:block;color:#5c5a4e}
+.off{margin-top:22px;padding:14px 16px;border-radius:5px;background:#ffcb1f;color:#2b1600}
+</style>
+</head>
+<body><main>
+<a class="back" href="./">Hookline</a>
+<h1>Try it without any risk</h1>
+<p>Every fake link here ends in <b>.test</b>, an ending reserved for testing that no real website can have. Even if you choose “Open anyway”, there is nothing to load.</p>
+<p class="off" id="off">Hookline isn’t marking anything here. Check that it’s added and switched on, then reload this page.</p>
+<h2>These should stay plain</h2>
+<ul><li><a href="https://uwaterloo.ca/">University of Waterloo</a></li><li><a href="https://en.wikipedia.org/wiki/Phishing">Wikipedia on phishing</a></li><li><a href="https://study-group-notes.test/">Study group notes</a></li></ul>
+<h2>These should get a yellow light</h2>
+<ul><li><a data-want="medium" href="https://claim-tickets.test/">Claim your tickets</a><span>Point at it to see why.</span></li><li><a data-want="medium" href="https://study-group-notes.test/">paypal.com</a><span>It says one site and opens another.</span></li></ul>
+<h2>These should get a red light</h2>
+<ul><li><a data-want="high" href="https://netflix-billing-update.test/login">Update your payment</a><span>Click it. Hookline should hold the link and ask first.</span></li><li><a data-want="high" href="https://www.paypal.com@refund-desk.test/">Get your refund</a><span>It hides the real address behind an @.</span></li><li><a data-want="high" href="https://interac-etransfer-deposit.test/">Accept your e-Transfer</a></li></ul>
+</main>
+<script>
+const off=document.getElementById("off"),look=()=>{off.hidden=!!document.querySelector("a[data-hookline]")};
+off.hidden=true;setTimeout(look,2500);new MutationObserver(look).observe(document.body,{subtree:true,attributes:true,attributeFilter:["data-hookline"]});
+</script>
+</body></html>
