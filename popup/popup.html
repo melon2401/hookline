@@ -1,0 +1,13 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Hookline</title><link rel="stylesheet" href="popup.css"></head>
+<body>
+  <main>
+    <header><img src="../assets/logo.svg" alt=""><div><h1>Hookline</h1><p>Quiet link protection</p></div><label class="switch"><input id="enabled" type="checkbox"><span></span></label></header>
+    <section class="status"><span class="pulse"></span><div><strong id="statusTitle">Protection is on</strong><p id="statusText">Hookline checks links as you browse.</p></div></section>
+    <section><h2>Current page</h2><div class="summary"><strong id="checked">—</strong><span>links checked</span><strong id="flagged">—</strong><span>need attention</span></div></section>
+    <button id="trustPage" class="secondary" type="button">Trust this website</button>
+  </main>
+  <script src="popup.js"></script>
+</body>
+</html>
