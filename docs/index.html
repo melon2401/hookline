@@ -23,7 +23,9 @@ a{color:inherit;text-underline-offset:3px}
 .hero[data-level=low] .green,.hero[data-level=medium] .yellow,.hero[data-level=high] .red{opacity:1}
 .hero[data-level=medium]{color:#2b1600}
 .f{position:absolute;z-index:-1;width:min(690px,52vw);height:auto;right:max(-20px,calc(50vw - 640px));top:52%;translate:60px -50%;opacity:0;transition:opacity .3s,translate .7s cubic-bezier(.2,.8,.2,1);pointer-events:none}
-.f.lg{scale:.88;transform-origin:100% 50%}.hero[data-level=low] .f.lg,.hero[data-level=medium] .f.ly,.hero[data-level=high] .f.lr{opacity:1;translate:0 -50%}
+.f.lg{scale:.88;transform-origin:100% 50%}.hero[data-fish=low] .f.lg,.hero[data-fish=medium] .f.ly,.hero[data-fish=high] .f.lr{opacity:1;translate:0 -50%}
+.hero.flick .f{transition:none;translate:0 -50%}.hero,.cta{transition:color .45s}
+.stop{position:absolute;right:22px;bottom:18px;border:0;background:none;color:inherit;font:inherit;font-size:14px;padding:6px 0;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
 nav{display:flex;gap:22px;align-items:baseline;padding:22px 0}
 nav b{font-weight:700;font-size:20px;letter-spacing:-.045em;margin-right:auto}
 .cta{padding:9px 14px 10px;border-radius:4px;background:#fff;color:var(--ink)}nav a{text-decoration:none}nav a:hover{text-decoration:underline}
@@ -77,7 +79,7 @@ footer{padding:28px 0 44px;color:var(--soft);border-top:1px solid var(--line);fo
 </style>
 </head>
 <body>
-<header class="hero" data-level="low" id="hero">
+<header class="hero" data-level="low" data-fish="low" id="hero">
   <div class="g green"></div><div class="g yellow"></div><div class="g red"></div>
   <img class="f lg" src="img/fish-green.webp" alt=""><img class="f ly" src="img/fish-yellow.webp" alt=""><img class="f lr" src="img/fish-red.webp" alt="">
   <nav class="wrap"><b>Hookline</b><a href="#how">How it works</a><a href="#accuracy">Numbers</a><a href="https://github.com/melon2401/hookline">GitHub</a><a class="cta" href="get.html#start">Get the extension</a></nav>
@@ -89,6 +91,7 @@ footer{padding:28px 0 44px;color:var(--soft);border-top:1px solid var(--line);fo
       <p class="try" id="try">Try one: <button type="button" data-u="https://learn.uwaterloo.ca/d2l/login">a real login</button><button type="button" data-u="https://claim-tickets.pages.dev/">a doubtful one</button><button type="button" data-u="https://netflix-billing-update.com/login">a fake</button></p>
       <p class="or">Or <a href="get.html#start">add it to Chrome</a> and it checks every link for you.</p></div>
   </div></div>
+  <button class="stop" id="stop" type="button" hidden>Pause the fish</button>
 </header>
 
 <main>
@@ -147,6 +150,24 @@ footer{padding:28px 0 44px;color:var(--soft);border-top:1px solid var(--line);fo
 <script src="src/features.js"></script><script src="src/model.js"></script><script src="src/lists.js"></script><script src="src/score.js"></script>
 <script>
 const $=(id)=>document.getElementById(id),hero=$("hero"),out=$("out");
+// The fish swap with a short flicker, like a bad bulb. The background changes once, slowly, and the fish
+// flips only five times, which keeps it under three flashes a second.
+const calm=matchMedia("(prefers-reduced-motion:reduce)");
+let steps=[],turn=0,paused=calm.matches,busy=false,seen=true;
+function go(level){
+  const from=hero.dataset.fish;steps.forEach(clearTimeout);steps=[];hero.classList.remove("flick");hero.dataset.level=level;
+  if(from===level||calm.matches){hero.dataset.fish=level;return}
+  hero.classList.add("flick");
+  [[0,level],[130,from],[330,level],[480,from],[720,level]].forEach(([t,f])=>steps.push(setTimeout(()=>hero.dataset.fish=f,t)));
+  steps.push(setTimeout(()=>hero.classList.remove("flick"),800));
+}
+const ORDER=["low","medium","high"],HOLD={low:3600,medium:2800,high:3600};
+function next(){clearTimeout(turn);if(paused||busy||!seen||document.hidden)return;turn=setTimeout(()=>{go(ORDER[(ORDER.indexOf(hero.dataset.level)+1)%3]);next()},HOLD[hero.dataset.level])}
+// Once someone uses the checker, the fish only answers them.
+function answer(level){busy=true;clearTimeout(turn);$("stop").hidden=true;go(level)}
+function idle(){busy=false;$("stop").hidden=calm.matches;next()}
+$("stop").onclick=()=>{paused=!paused;$("stop").textContent=paused?"Play the fish":"Pause the fish";next()};
+document.addEventListener("visibilitychange",next);new IntersectionObserver(([e])=>{seen=e.isIntersecting;next()}).observe(hero);
 const get=(n,k)=>fetch("assets/"+n).then(r=>{if(!r.ok)throw Error(n);return r[k]()});
 const ready=Promise.all([get("sites.json","json"),get("link-model.json","json"),get("popular.bin","arrayBuffer"),get("reported.bin","arrayBuffer"),get("common.bin","arrayBuffer"),get("recent.json","json"),get("listed.bin","arrayBuffer")])
   .then(([s,m,p,r,c,n,l])=>{HooklineLists.loadListed(l);HooklineLists.loadCommon(c);HooklineFeatures.load(s);HooklineModel.load(m);HooklineLists.loadPopular(p);HooklineLists.loadReported(r);HooklineLists.setRecent(Object.entries(n).filter(([d])=>Date.now()-Date.parse(d)<2592e6).flatMap(([,l])=>l))});ready.catch(()=>{});
@@ -157,13 +178,15 @@ async function check(){
   if(!/^https?:\/\//i.test(t))t="https://"+t;
   let ok;try{ok=/\.[^.\s]{2,}$/.test(new URL(t).hostname)||/^\d/.test(new URL(t).hostname)}catch{ok=false}
   $("try").hidden=true;
-  if(!ok){hero.dataset.level="low";return out.replaceChildren(el("strong","","That isn’t a full link"),el("p","","It should look like example.com/page."))}
+  if(!ok){answer("low");return out.replaceChildren(el("strong","","That isn’t a full link"),el("p","","It should look like example.com/page."))}
   try{await ready}catch{return out.replaceChildren(el("strong","","The checker didn’t load"),el("p","","Refresh the page and try again."))}
-  const v=HooklineScorer.scoreUrl(t);hero.dataset.level=v.level;
+  const v=HooklineScorer.scoreUrl(t);answer(v.level);
   out.replaceChildren(el("strong","",{low:"Nothing looks wrong",medium:"Look twice at this one",high:"This looks like phishing"}[v.level]),el("p","site",v.site),el("p","",v.level==="low"?"In your browser, Hookline would stay quiet.":v.reasons[0]));
 }
 $("form").onsubmit=e=>{e.preventDefault();check()};
-$("link").oninput=()=>{if(!$("link").value){hero.dataset.level="low";out.replaceChildren();$("try").hidden=false}};
+$("link").onfocus=()=>{if(!busy)answer("low")};$("link").onblur=()=>{if(!$("link").value&&!out.childNodes.length)idle()};
+$("link").oninput=()=>{if(!$("link").value){answer("low");out.replaceChildren();$("try").hidden=false}};
+idle();
 document.querySelectorAll("[data-u]").forEach(b=>b.onclick=()=>{$("link").value=b.dataset.u;check()});
 $("here").onclick=e=>{e.preventDefault();scrollTo({top:0,behavior:"smooth"});$("link").focus({preventScroll:true})};
 if(location.hash==="#link")$("link").focus({preventScroll:true});
