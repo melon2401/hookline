@@ -22,8 +22,8 @@ a{color:inherit;text-underline-offset:3px}
 .g.red{background-color:#c91d1b;background-image:url(img/red.webp)}
 .hero[data-level=low] .green,.hero[data-level=medium] .yellow,.hero[data-level=high] .red{opacity:1}
 .hero[data-level=medium]{color:#2b1600}
-.f{position:absolute;z-index:-1;height:min(700px,88%);width:auto;right:max(6vw,calc(50vw - 510px));top:50%;translate:0 -47%;rotate:5deg;opacity:0;transition:opacity .35s;pointer-events:none}
-.hero[data-level=low] .f.lg,.hero[data-level=medium] .f.ly,.hero[data-level=high] .f.lr{opacity:1}
+.f{position:absolute;z-index:-1;width:min(690px,52vw);height:auto;right:max(-20px,calc(50vw - 640px));top:52%;translate:60px -50%;opacity:0;transition:opacity .3s,translate .7s cubic-bezier(.2,.8,.2,1);pointer-events:none}
+.f.lg{scale:.88;transform-origin:100% 50%}.hero[data-level=low] .f.lg,.hero[data-level=medium] .f.ly,.hero[data-level=high] .f.lr{opacity:1;translate:0 -50%}
 nav{display:flex;gap:22px;align-items:baseline;padding:22px 0}
 nav b{font-weight:700;font-size:20px;letter-spacing:-.045em;margin-right:auto}
 nav a{text-decoration:none}nav a:hover{text-decoration:underline}
@@ -50,8 +50,8 @@ h2 span{display:inline-block}h2{font-size:clamp(34px,4.6vw,54px);max-width:13em}
 .note{position:absolute;left:30px;right:30px;bottom:26px;max-width:304px;min-height:148px;padding:15px 16px;border-radius:5px;overflow:hidden;font:500 14px/1.36 HL,Arial,sans-serif;letter-spacing:-.012em;box-shadow:0 10px 28px rgba(30,10,0,.22);transition:opacity .15s}
 .note[hidden]{display:block;opacity:0;visibility:hidden}
 .note.high{color:#fff;background:#c91d1b url(img/red.webp) 0 0/420px}.note.medium{color:#2b1600;background:var(--yel) url(img/yellow.webp) 0 0/420px}
-.note img{position:absolute;right:12px;top:11px;height:112px}
-.note strong{display:block;font-size:22px;line-height:1;letter-spacing:-.045em;font-weight:600;padding-right:58px;margin-bottom:9px}.note b,.note span{padding-right:58px}.note span{display:block}
+.note img{position:absolute;right:9px;top:10px;width:122px}
+.note strong{display:block;font-size:22px;line-height:1;letter-spacing:-.045em;font-weight:600;padding-right:122px;min-height:78px;margin-bottom:9px}.note span{display:block}
 .note b{display:block;overflow-wrap:anywhere}
 
 .score{display:grid;grid-template-columns:1fr 1fr;gap:64px;margin-top:48px}
@@ -67,14 +67,14 @@ h2 span{display:inline-block}h2{font-size:clamp(34px,4.6vw,54px);max-width:13em}
 ol{padding-left:1.3em;margin-top:18px}ol li{padding:5px 0 5px 4px}
 code{font:500 .9em ui-monospace,Menlo,monospace;letter-spacing:0}
 footer{padding:28px 0 44px;color:var(--soft);border-top:1px solid var(--line);font-size:15px}
-@media(max-width:800px){.two,.score{grid-template-columns:1fr;gap:40px}section{padding:64px 0}.f{height:270px;right:20px;top:70px;translate:0 0}.mid{padding-top:300px;margin-bottom:0}.hero{min-height:0}.mail{padding-inline:20px}.note{left:20px}nav{gap:16px}}
+@media(max-width:800px){.two,.score{grid-template-columns:1fr;gap:40px}section{padding:64px 0}.f{width:min(330px,82vw);right:8px;top:190px}.mid{padding-top:280px;margin-bottom:0}.hero{min-height:0}.mail{padding-inline:20px}.note{left:20px}nav{gap:16px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
 <body>
 <header class="hero" data-level="low" id="hero">
   <div class="g green"></div><div class="g yellow"></div><div class="g red"></div>
-  <img class="f lg" src="img/signal-green.webp" alt=""><img class="f ly" src="img/signal-yellow.webp" alt=""><img class="f lr" src="img/signal-red.webp" alt="">
+  <img class="f lg" src="img/fish-green.webp" alt=""><img class="f ly" src="img/fish-yellow.webp" alt=""><img class="f lr" src="img/fish-red.webp" alt="">
   <nav class="wrap"><b>Hookline</b><a href="#accuracy">Accuracy</a><a href="#install">Install</a><a href="https://github.com/melon2401/hookline">GitHub</a></nav>
   <div class="wrap"><div class="mid">
     <h1>Quiet until a link looks wrong</h1>
@@ -99,21 +99,21 @@ footer{padding:28px 0 44px;color:var(--soft);border-top:1px solid var(--line);fo
 </div></section>
 
 <section id="accuracy"><div class="wrap">
-  <h2>It catches 87 of every 100 new phishing links</h2>
+  <h2>It catches 89 of every 100 new phishing links</h2>
   <div class="score">
     <div><div class="dots" id="d1" aria-hidden="true"></div><h3>Out of 100 phishing links</h3>
-      <ul><li class="r">68 are stopped</li><li class="y">19 are marked</li><li>13 get through</li></ul></div>
+      <ul><li class="r">71 are stopped</li><li class="y">18 are marked</li><li>11 get through</li></ul></div>
     <div><div class="dots k" id="d2" aria-hidden="true"></div><h3>Out of 1,000 ordinary links</h3>
-      <ul><li class="r">1 is stopped by mistake</li><li class="y">7 are marked by mistake</li><li>992 are left alone</li></ul></div>
+      <ul><li class="r">1 is stopped by mistake</li><li class="y">8 are marked by mistake</li><li>991 are left alone</li></ul></div>
   </div>
-  <p class="fine">Tested on 33,417 phishing links, all from sites first reported between October and December 2026, using a model that had learned only from links up to September. The 42,948 ordinary links come from public link lists, and none of their sites were used in training. Each link was judged using only scam names reported in the 30 days before it. The first version, on the same links, caught 36 of every 100 and stopped 3. The released model repeats the same training with data through December. <a href="https://github.com/melon2401/hookline/blob/main/docs/MODEL.md">How it was tested</a></p>
+  <p class="fine">Tested on 33,417 phishing links, all from sites first reported between October and December 2026, using a model that had learned only from links up to September. The 42,948 ordinary links come from public link lists, and none of their sites were used in training. Each link was judged using only what had been reported before that day. The first version, on the same links, caught 36 of every 100 and stopped 3. The released model repeats the same training with data through December. <a href="https://github.com/melon2401/hookline/blob/main/docs/MODEL.md">How it was tested</a></p>
 </div></section>
 
 <section><div class="wrap two">
   <h2>What it can’t see</h2>
   <div><p>A link is judged by its address. Once a page opens, Hookline also checks whether it asks for a password or card while claiming to be a company it isn’t. That second check hasn’t been measured on real phishing pages yet, so the numbers above leave it out.</p><p>A page with a brand Hookline doesn’t know, or a link that only appears in an app, can still get past it.</p>
     <p>No mark means nothing looked suspicious. It doesn’t mean the link is safe.</p>
-    <p>Links are checked on your computer and are never sent anywhere. What you type is never read. Every three hours Hookline downloads a public list of newly reported phishing.</p></div>
+    <p>Links are checked on your computer and are never sent anywhere. What you type is never read. Every three hours Hookline downloads public lists of newly reported scams.</p></div>
 </div></section>
 
 <section id="install"><div class="wrap two">
@@ -121,7 +121,7 @@ footer{padding:28px 0 44px;color:var(--soft);border-top:1px solid var(--line);fo
   <ol><li><a href="https://github.com/melon2401/hookline/archive/refs/heads/main.zip">Download Hookline</a> and unzip it.</li><li>Open <code>chrome://extensions</code> and turn on Developer mode.</li><li>Choose Load unpacked and pick the <code>hookline-main</code> folder.</li></ol>
 </div></section>
 </main>
-<footer><div class="wrap">Made by <a href="https://melon2401.github.io">Avantika Menon</a>. Phishing reports from OpenPhish and PhishTank, site popularity from Tranco.</div></footer>
+<footer><div class="wrap">Made by <a href="https://melon2401.github.io">Avantika Menon</a>. Phishing reports from OpenPhish, PhishTank and PhishDestroy, site popularity from Tranco.</div></footer>
 
 <script src="src/features.js"></script><script src="src/model.js"></script><script src="src/lists.js"></script><script src="src/score.js"></script>
 <script>
@@ -146,9 +146,9 @@ $("link").oninput=()=>{if(!$("link").value){hero.dataset.level="low";out.replace
 document.querySelectorAll("[data-u]").forEach(b=>b.onclick=()=>{$("link").value=b.dataset.u;check()});
 const note=$("note");
 document.querySelectorAll("#mail a").forEach(a=>{
-  const show=()=>{if(!a.dataset.m){note.hidden=true;return}const h=a.dataset.m==="high",i=new Image;i.src="img/signal-"+(h?"red":"yellow")+".webp";i.alt="";note.className="note "+a.dataset.m;note.replaceChildren(i,el("strong","",h?"This looks like phishing":"Look twice at this one"),el("b","",a.dataset.site),el("span","",a.dataset.why));note.hidden=false};
+  const show=()=>{if(!a.dataset.m){note.hidden=true;return}const h=a.dataset.m==="high",i=new Image;i.src="img/fish-"+(h?"red":"yellow")+".webp";i.alt="";note.className="note "+a.dataset.m;note.replaceChildren(i,el("strong","",h?"This looks like phishing":"Look twice at this one"),el("b","",a.dataset.site),el("span","",a.dataset.why));note.hidden=false};
   a.onmouseenter=a.onfocus=show;a.onmouseleave=a.onblur=()=>note.hidden=true;a.onclick=e=>{e.preventDefault();show()};
 });
-const fill=(id,n,r,y)=>{for(let i=0;i<n;i++)$(id).append(Object.assign(document.createElement("i"),{className:i<r?"r":i<r+y?"y":""}))};fill("d1",100,68,19);fill("d2",1000,1,7);
+const fill=(id,n,r,y)=>{for(let i=0;i<n;i++)$(id).append(Object.assign(document.createElement("i"),{className:i<r?"r":i<r+y?"y":""}))};fill("d1",100,71,18);fill("d2",1000,1,8);
 </script>
 </body></html>

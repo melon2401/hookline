@@ -40,9 +40,11 @@
     return list;
   }
 
-  let popular = [], reported = null, common = null, fresh = new Set(), pieces = new Map();
+  let popular = [], reported = null, common = null, listed = null, listedNow = new Set(), fresh = new Set(), pieces = new Map();
   const loadPopular = (buffer) => { popular = unpack(buffer); };
   const loadCommon = (buffer) => { [common] = unpack(buffer); };
+  const loadListed = (buffer) => { [listed] = unpack(buffer); };
+  const setListed = (names) => { listedNow = new Set(names); };
   const loadReported = (buffer) => { [reported] = unpack(buffer); };
 
   // 3 = top 10k site, 2 = top 100k, 1 = top 1M, 0 = not on the list.
@@ -81,6 +83,12 @@
     const own = [...cut(name)].filter((g) => !has(common, g));
     return own.filter((g) => (pieces.get(g) || 0) >= 4).length / Math.max(6, own.length);
   }
+  // The PhishDestroy list is broad and sometimes names real sites, so it only counts where few people go.
+  function isListed(p, rank) {
+    if (p.ip || (rank > 0 && !p.platform)) return false;
+    const host = p.host.replace(/^www\./, "");
+    return [host, p.site].some((n) => listedNow.has(n) || has(listed, n));
+  }
   function isReported(input) { return keysFor(input).some((k) => fresh.has(k) || has(reported, k)); }
-  return { build, has, pack, unpack, loadPopular, loadReported, loadCommon, setRecent, nameOf, campaign, tier, linkKey, keysFor, setFresh, isReported };
+  return { build, has, pack, unpack, loadPopular, loadReported, loadCommon, loadListed, setListed, isListed, setRecent, nameOf, campaign, tier, linkKey, keysFor, setFresh, isReported };
 });
