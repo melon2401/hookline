@@ -8,7 +8,7 @@ Address alone
   ordinary, free hosting     n=  5694  flagged   3.02%   stopped   0.19%
   ordinary, all              n= 42948  flagged   0.82%   stopped   0.08%
 
-Address + this month's reports
+Address + this month's name patterns
   phishing, own domain       n=  8737  flagged  72.95%   stopped  53.41%
   phishing, free hosting     n= 24680  flagged  92.61%   stopped  73.36%
   phishing, all              n= 33417  flagged  87.47%   stopped  68.14%
@@ -16,3 +16,12 @@ Address + this month's reports
   ordinary, own domain       n= 37254  flagged   0.49%   stopped   0.06%
   ordinary, free hosting     n=  5694  flagged   3.06%   stopped   0.19%
   ordinary, all              n= 42948  flagged   0.83%   stopped   0.08%
+
+Address + name patterns + public list
+  phishing, own domain       n=  8737  flagged  75.48%   stopped  56.35%
+  phishing, free hosting     n= 24680  flagged  93.41%   stopped  75.58%
+  phishing, all              n= 33417  flagged  88.72%   stopped  70.55%
+  ordinary, unseen sources   n= 16871  flagged   1.13%   stopped   0.08%
+  ordinary, own domain       n= 37254  flagged   0.52%   stopped   0.06%
+  ordinary, free hosting     n=  5694  flagged   3.06%   stopped   0.19%
+  ordinary, all              n= 42948  flagged   0.85%   stopped   0.08%

@@ -104,7 +104,7 @@ for n, m in {"phishing: all": tp, "phishing: OpenPhish": tp & (src == "openphish
     "ordinary: unranked": tn & (ranked == 0) & own_dom, "ordinary: free hosting": tn & platform, "ordinary: pages.dev": tn & (suffix == "pages.dev"), "ordinary: vercel.app": tn & (suffix == "vercel.app"), "ordinary: github.io": tn & (suffix == "github.io"),
     "ordinary: free hosting, unseen": tn & platform & held}.items():
     if m.any(): rep["groups"][n] = line(n, m)
-if a.cache: np.savez(a.cache, fd=fd, s=s, test=test, val=val, y=y, hs=hs, ps=ps, high=high, medium=medium); 
+if a.cache: np.savez(a.cache, text=text, tree=tree, platform=platform, held=held, fd=fd, s=s, test=test, val=val, y=y, hs=hs, ps=ps, high=high, medium=medium); 
 if a.report:
     with open(a.links.replace("links.jsonl", "test-links.jsonl"), "w") as f:
         for i in np.where(test)[0]: f.write(json.dumps({"u": rows[i]["u"], "d": str(fd[i]), "y": int(y[i]), "s": rows[i]["s"], "platform": bool(platform[i]), "held": bool(held[i])}) + "\n")

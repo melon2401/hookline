@@ -2,7 +2,7 @@
 const test = require("node:test"), assert = require("node:assert/strict"), fs = require("node:fs"), path = require("node:path");
 const F = require("../src/features.js"), M = require("../src/model.js"), L = require("../src/lists.js"), S = require("../src/score.js");
 const asset = (n) => fs.readFileSync(path.join(__dirname, "../assets", n));
-F.load(JSON.parse(asset("sites.json"))); M.load(JSON.parse(asset("link-model.json"))); L.loadPopular(asset("popular.bin")); L.loadReported(asset("reported.bin")); L.loadCommon(asset("common.bin"));
+F.load(JSON.parse(asset("sites.json"))); M.load(JSON.parse(asset("link-model.json"))); L.loadPopular(asset("popular.bin")); L.loadReported(asset("reported.bin")); L.loadCommon(asset("common.bin")); L.loadListed(asset("listed.bin"));
 const level = (u, o) => S.scoreUrl(u, o).level;
 
 test("browser scores match the training code", () => {
@@ -37,4 +37,8 @@ test("one reported page does not condemn a shared or popular site", () => {
 test("site names respect country and free-hosting suffixes", () => {
   assert.equal(F.parseHost("www.bbc.co.uk").site, "bbc.co.uk"); assert.equal(F.parseHost("a.b.pages.dev").site, "b.pages.dev");
   assert.equal(F.parseHost("login.foo.weebly.com").platform, true); assert.equal(F.parseHost("vercel.app").platform, false);
+});
+test("the broad public list never marks a well-known site", () => {
+  L.setListed(["github.com", "uwaterloo.ca", "quiet-corner-notes.ca"]);
+  assert.equal(level("https://github.com/a/b"), "low"); assert.equal(level("https://uwaterloo.ca/"), "low"); assert.notEqual(level("https://quiet-corner-notes.ca/"), "low"); L.setListed([]);
 });
