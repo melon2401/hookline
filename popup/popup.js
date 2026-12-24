@@ -1,11 +1,11 @@
 const $ = (id) => document.getElementById(id);
-const LAMP = { low: "green", medium: "yellow", high: "red", off: "green" };
+const FISH = { low: "green", medium: "yellow", high: "red", off: "green" };
 const ask = (links) => chrome.runtime.sendMessage({ type: "judge", links });
 let page = null, worst = "low", home = null; // home: what the panel said about the page itself
 
-function lamp(level) { document.body.dataset.level = level; document.querySelector(".signal").src = `../assets/ui/signal-${LAMP[level]}.webp`; }
+function swim(level) { document.body.dataset.level = level; document.querySelector(".fish").src = `../assets/ui/fish-${FISH[level]}.webp`; }
 function paint(level, title) {
-  lamp(level);
+  swim(level);
   $("title").textContent = title;
 }
 function row(v) { const li = document.createElement("li"), b = document.createElement("b"); b.textContent = v.site; li.append(b, v.reasons[0] || ""); return li; }

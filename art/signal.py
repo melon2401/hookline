@@ -40,7 +40,6 @@ if __name__=='__main__':
     ROOT=os.path.dirname(os.path.dirname(os.path.abspath(__file__)));A=ROOT+'/assets/ui';S=ROOT+'/docs/img'
     for n,c in(('green',GREEN),('yellow',YEL),('red',(.79,.115,.105))):
         save(f'{A}/{n}.webp',tile(c,480,1.0,.22),62); save(f'{S}/{n}.webp',tile(c,1000,1.35,.28),60)
-        savea(f'{A}/signal-{n}.webp',signal(n,360,6),82); savea(f'{S}/signal-{n}.webp',signal(n,1300,13,1.35),80)
         if n!='green': savea(f'{A}/mark-{n}.png',mark(n,36))
     for k in(16,32,48): savea(f'{ROOT}/assets/icon-{k}.png',mark('red',k))
     s=signal('red',620,17,1.0); h,w=s.shape[:2]; sq=np.zeros((h,h,4),np.float32); sq[:,(h-w)//2:(h-w)//2+w]=s; savea(f'{ROOT}/assets/icon-128.png',cv2.resize(sq,(128,128),interpolation=cv2.INTER_AREA))
