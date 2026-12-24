@@ -1,10 +1,13 @@
 # How Hookline judges a link
 
-Hookline reads the text of a link. It never opens it. Three things decide the answer:
+Hookline reads the text of a link. It never opens it. Four things decide the answer:
 
-1. **Reported links.** A compact list of about 56,000 links already reported as phishing, refreshed twice a day from the public OpenPhish feed.
+1. **Reported links.** A compact list of about 56,000 links already reported as phishing, refreshed every three hours from the public OpenPhish feed.
 2. **A trained model.** Two logistic regressions, one for the address and one for the path, read short runs of letters. A gradient-boosted tree model combines their scores with the shape of the link, how popular the site is, and whether it borrows a famous name.
-3. **A few plain rules**, such as an address hidden behind an `@`, or a link that says `paypal.com` and goes elsewhere.
+3. **This month’s name patterns.** Scammers reuse the shape of a name, such as `sp5ct12-kelmuri-biz` and `sp5ct12-mavlori-biz`. If at least half of a name is made of four-letter pieces that at least four sites reported in the last 30 days share, and that are rare on ordinary sites, the link moves up one level.
+4. **A few plain rules**, such as an address hidden behind an `@`, or a link that says `paypal.com` and goes elsewhere.
+
+After a page opens, `src/page.js` looks once more. It warns if the page asks for a password, card or recovery phrase while claiming to be a company whose site it isn’t, or while sending the answer to a form-mail service. It reads the title, headings and logos, never what you type.
 
 ## Data
 
@@ -23,16 +26,21 @@ The tested model learned only from links reported before October 2026, and its c
 | Same 76,365 links | Phishing caught | Phishing stopped | Ordinary links flagged | Ordinary links stopped |
 |---|---:|---:|---:|---:|
 | Before (v0.3) | 35.90% | 3.34% | 0.70% | 0.03% |
-| **Now (v1.0)** | **83.04%** | **61.25%** | 0.82% | 0.08% |
+| Address model | 83.04% | 61.25% | 0.82% | 0.08% |
+| **+ this month’s name patterns (v1.1)** | **87.47%** | **68.14%** | 0.83% | 0.08% |
 
-"Caught" means marked with a lemon or a tomato. "Stopped" means a tomato, where the click is held.
+"Caught" means a yellow or red light. "Stopped" means a red one, where the click is held. The replay runs in date order: a link first reported on one day is judged using only names reported in the 30 days before it. The pattern rule’s cut-off was chosen on September.
 
-ROC-AUC of the model alone: 0.991. Free-hosted phishing caught: 87%. Phishing on its own domain: 73%.
+ROC-AUC of the model alone: 0.991. Free-hosted phishing caught: 93%. Phishing on its own domain: 73%.
+
+**Tried and dropped:** retraining every two weeks. Replayed over the same period, it caught 83.3% instead of 83.1%, so it wasn’t worth the moving parts.
 
 ## Where it is weaker
 
+- The page check has only been tested on pages written for the tests, not on real phishing pages. It is not counted in any number here.
+- Name patterns depend on the extension having picked up recent reports. Each release includes the last 30 days, and Chrome has to run now and then to collect more.
 - Free-hosted ordinary sites get a mark more often than others: 3.0% overall, and 6.5% on vercel.app for the model alone.
-- Hacked but well-known websites. Only 39% of phishing on ranked domains was flagged by the model.
+- Of the phishing the address model missed, 58% sat on free hosting, 38% on unranked domains of its own and 4% on established websites.
 - The ordinary links lean toward tech, blogs and universities, so false alarms on other parts of the web may differ.
 - Several versions were compared against this test period while the ordinary-link sources were being fixed, so treat the numbers as slightly optimistic.
 - The released model repeats the same training with data through December 24. It has no later phishing to be tested on yet. On the same ordinary links it flags 0.74% and stops 0.13%.
@@ -44,7 +52,7 @@ pip install -r ml/requirements.txt
 python ml/build_links.py --data DATA --out DATA/links.jsonl
 node ml/featurize.js DATA/links.jsonl DATA/feat
 python ml/train.py --links DATA/links.jsonl --feat DATA/feat --text-end 2026-06-01 --tree-end 2026-09-01 --val-end 2026-10-01 --save DATA/tested.json --report DATA/report.json
-node scripts/compare-model.js DATA/test-links.jsonl DATA/tested.json
+node scripts/compare-model.js DATA/test-links.jsonl DATA/openphish.json DATA/tested.json
 ```
 
 The OpenPhish community feed is for non-commercial use only.
